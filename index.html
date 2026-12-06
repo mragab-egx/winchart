@@ -27,13 +27,13 @@
 <body class="flex flex-col min-h-screen">
 
   <!-- 1. الشريط المباشر للأصول في أعلى الشاشة مع زر التخصيص -->
-  <div class="flex items-center bg-[#0d141a] border-b border-slate-800 h-9 px-2 select-none z-40">
-    <button onclick="openTickerModal()" class="flex items-center gap-1 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 rounded px-2 py-0.5 text-xs font-bold shrink-0 ml-2 transition">
+  <div class="flex items-center bg-[#0d141a] border-b border-slate-800 h-8 px-2 select-none z-40">
+    <button onclick="openTickerModal()" class="flex items-center gap-1 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 rounded px-2 py-0.5 text-[10px] font-bold shrink-0 ml-2 transition">
       <span>⚙️</span>
       <span>تخصيص الشريط</span>
     </button>
     <div class="ticker-wrap flex-1 h-full flex items-center" id="tickerContainer">
-      <div class="ticker-move flex items-center gap-6 px-4 text-xs" id="tickerTrack"></div>
+      <div class="ticker-move flex items-center gap-4 px-4 text-[10px]" id="tickerTrack"></div>
     </div>
   </div>
 
@@ -41,26 +41,48 @@
   <header class="flex flex-wrap items-center justify-between gap-2 bg-[#0f171e] border-b border-slate-800 px-3 py-2 z-30">
     <div class="flex items-center gap-3">
       <div class="flex items-center gap-2">
-        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-slate-950 font-extrabold text-lg shadow-md">W</div>
-        <span class="font-extrabold text-lg tracking-wide text-white">Win<span class="text-emerald-400">Chart</span></span>
+        <div class="w-6 h-6 rounded-md bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-slate-950 font-extrabold text-[11px] shadow-md">W</div>
+        <span class="font-extrabold text-sm tracking-wide text-white">Win<span class="text-emerald-400">Chart</span></span>
       </div>
 
-      <!-- اختيار الأصل -->
-      <div class="relative">
-        <select id="symbolSelect" onchange="changeSymbol(this.value)" class="bg-slate-900 border border-slate-700 text-white text-xs font-bold rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-emerald-500">
-          <option value="BTCUSDT" data-source="Binance" data-price="96420.50">BTC/USDT (Binance)</option>
-          <option value="ETHUSDT" data-source="Binance" data-price="3685.20">ETH/USDT (Binance)</option>
-          <option value="EGX30" data-source="Yahoo Finance" data-price="30845.10">EGX 30 (البورصة المصرية)</option>
-          <option value="ABUK.CA" data-source="Yahoo Finance" data-price="58.40">أبو قير للأسمدة (ABUK)</option>
-          <option value="COMI.CA" data-source="Yahoo Finance" data-price="82.15">التجاري الدولي (COMI)</option>
-          <option value="XAUUSD" data-source="Direct Feed" data-price="2648.80">الذهب الفوري (GOLD)</option>
-          <option value="NDX" data-source="Direct Feed" data-price="21490.00">ناسداك 100 (NASDAQ)</option>
+      <!-- اختيار السوق + الأصل + بحث -->
+      <div class="flex items-center gap-1.5">
+        <select id="marketSelect" onchange="onMarketChange(this.value)" title="اختار السوق" class="bg-slate-900 border border-slate-700 text-white text-[11px] font-bold rounded-lg px-1.5 py-1 max-w-[7rem] focus:outline-none focus:border-emerald-500">
+          <option value="egx">🇪🇬 مصر EGX</option>
+          <option value="us">🇺🇸 أمريكا</option>
+          <option value="asia">🌏 آسيا</option>
+          <option value="oil">🛢 النفط</option>
+          <option value="crypto">₿ كريبتو</option>
+          <option value="metals">🥇 المعادن</option>
         </select>
+        <div class="relative">
+          <select id="symbolSelect" onchange="changeSymbol(this.value)" class="bg-slate-900 border border-slate-700 text-white text-[11px] font-bold rounded-lg px-2 py-1 focus:outline-none focus:border-emerald-500">
+            <option value="ABUK.CA">أبو قير للأسمدة (ABUK)</option>
+            <option value="COMI.CA">التجاري الدولي (COMI)</option>
+            <option value="SKPC.CA">سيدي كرير (SKPC)</option>
+            <option value="EGAL.CA">مصر للألومنيوم (EGAL)</option>
+            <option value="ARCC.CA">العربية للأسمنت (ARCC)</option>
+            <option value="ISPH.CA">ابن سينا فارما (ISPH)</option>
+            <option value="MBSC.CA">مصر بني سويف (MBSC)</option>
+            <option value="CLHO.CA">كليوباترا (CLHO)</option>
+            <option value="ORHD.CA">أوراسكوم للتنمية (ORHD)</option>
+            <option value="MASR.CA">مدينة مصر (MASR)</option>
+            <option value="^CASE30">مؤشر EGX 30</option>
+            <option value="BTC-USD">BTC/USDT</option>
+            <option value="ETH-USD">ETH/USDT</option>
+            <option value="GC=F">الذهب (GOLD)</option>
+            <option value="^NDX">ناسداك 100</option>
+          </select>
+        </div>
+        <div class="relative">
+          <input id="symSearch" oninput="renderSymbolResults(this.value)" placeholder="🔍 بحث" class="bg-slate-900 border border-slate-700 text-white text-[11px] rounded-lg px-2 py-1 w-20 sm:w-40 focus:outline-none focus:border-emerald-500">
+          <div id="symResults" class="hidden absolute right-0 mt-1 w-64 max-h-64 overflow-y-auto glass-panel rounded-lg shadow-2xl z-50"></div>
+        </div>
       </div>
 
       <!-- الأطر الزمنية -->
-      <div class="hidden sm:flex items-center bg-slate-900 rounded-lg p-0.5 border border-slate-800 text-xs">
-        <button onclick="setTimeframe('15m', this)" class="tf-btn px-2 py-1 rounded text-slate-400 hover:text-white">15د</button>
+      <div class="flex items-center bg-slate-900 rounded-lg p-0.5 border border-slate-800 text-[10px]">
+        <span class="px-1 text-slate-500" title="الإطار الزمني">⏱</span><button onclick="setTimeframe('15m', this)" class="tf-btn px-1.5 py-0.5 rounded text-slate-400 hover:text-white">15د</button>
         <button onclick="setTimeframe('1h', this)" class="tf-btn px-2 py-1 rounded text-slate-400 hover:text-white">1س</button>
         <button onclick="setTimeframe('4h', this)" class="tf-btn px-2 py-1 rounded text-slate-400 hover:text-white">4س</button>
         <button onclick="setTimeframe('1D', this)" class="tf-btn px-2 py-1 rounded bg-emerald-500/20 text-emerald-400 font-bold">يوم</button>
@@ -71,15 +93,16 @@
     <!-- أدوات التحليل والمؤشرات -->
     <div class="flex items-center gap-2">
       <!-- زر فتح مختبر التحليل الذكي -->
-      <button onclick="toggleAiLab()" class="flex items-center gap-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-xs px-3 py-1.5 rounded-lg ai-glow transition">
+      <button id="aiLabBtn" onclick="toggleAiLab()" title="تحليل بالذكاء الاصطناعي" class="flex items-center gap-1 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-[11px] px-2.5 py-1 rounded-lg ai-glow transition">
         <span>✨</span>
-        <span>التحليل بالذكاء الاصطناعي</span>
+        <span>AI</span>
       </button>
 
       <!-- قائمة إدارة المؤشرات والتحليلات النشطة مع العداد -->
       <div class="relative">
-        <button onclick="toggleIndicatorsDropdown()" class="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold px-2.5 py-1.5 rounded-lg transition">
-          <span class="bg-emerald-500 text-slate-950 rounded-full w-4 h-4 flex items-center justify-center text-[10px] font-extrabold" id="activeCountBadge">2</span>
+        <button onclick="toggleIndicatorsDropdown()" title="المؤشرات والتحليلات" class="flex items-center gap-1 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold px-2 py-1 rounded-lg transition">
+          <span class="text-[11px]" title="مؤشر">📊</span>
+          <span class="bg-emerald-500 text-slate-950 rounded-full w-4 h-4 flex items-center justify-center text-[10px] font-extrabold" id="activeCountBadge">3</span>
           <span>المؤشرات والتحليلات</span>
           <span class="text-slate-400">▾</span>
         </button>
@@ -120,9 +143,10 @@
 
       <!-- أزرار التنفيذ: تحليل كامل الشاشة أو تحديد النطاق يدوياً -->
       <div class="flex flex-wrap items-center gap-2">
-        <button onclick="runAiAnalysis('full')" class="flex-1 sm:flex-none bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-4 py-2 rounded-lg transition">
+        <button id="aiRunBtn" onclick="runAiAnalysis('full')" class="flex-1 sm:flex-none bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-4 py-2 rounded-lg transition">
           ⚡ تحليل ما على الشاشة بالكامل
         </button>
+        <span id="aiDisabledNote" class="hidden text-[11px] text-amber-400 font-bold">التحليل مقفول لحد ما بيانات حقيقية تتحمّل.</span>
         <button onclick="startManualRangeSelection()" id="rangeBtn" class="flex-1 sm:flex-none bg-slate-800 hover:bg-slate-700 border border-emerald-500/40 text-emerald-300 font-bold text-xs px-4 py-2 rounded-lg transition">
           🎯 تحديد البداية والنهاية يدوياً (Scan)
         </button>
@@ -133,7 +157,28 @@
 
   <!-- 4. منطقة الرسم البياني الرئيسية + الخط الزمني للأحداث الاقتصادية -->
   <main class="relative flex-1 flex flex-col bg-[#090e12]">
-    <div id="chartContainer" class="w-full h-[460px] sm:h-[520px] relative"></div>
+    <div class="relative">
+      <div id="chartContainer" class="w-full h-[460px] sm:h-[520px]"></div>
+
+      <!-- السعر الحقيقي وجلسة آخر شمعة -->
+      <div class="absolute top-1 right-2 left-2 flex items-center gap-2 flex-wrap pointer-events-none">
+        <span id="statusPill" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30">تحميل…</span>
+        <span id="priceMain" class="text-base font-extrabold text-slate-200">—</span>
+        <span id="priceChange" class="text-[11px] font-bold"></span>
+        <span id="sessionInfo" class="text-[10px] text-slate-400"></span>
+      </div>
+
+      <!-- أدوات الرسم وحفظ الصورة -->
+      <div class="absolute bottom-9 left-2 flex items-center gap-1.5 z-20">
+        <button onclick="startDraw('trend')" title="خط اتجاه بنقطتين" class="bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold px-2 py-1 rounded-lg">📐 اتجاه</button>
+        <button onclick="startDraw('hline')" title="خط أفقي دعم/مقاومة" class="bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold px-2 py-1 rounded-lg">➖ أفقي</button>
+        <button onclick="clearDrawings()" title="مسح الرسومات" class="bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold px-2 py-1 rounded-lg">🧹 مسح</button>
+        <button onclick="exportPNG()" title="حفظ صورة الشارت" class="bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold px-2 py-1 rounded-lg">📷 صورة</button>
+      </div>
+
+      <div id="drawHint" class="hidden absolute top-10 right-2 bg-amber-500/20 border border-amber-500/50 text-amber-300 text-[11px] font-bold px-2 py-1 rounded-lg z-20"></div>
+      <div id="dataError" class="hidden absolute inset-x-3 top-16 bg-rose-500/15 border border-rose-500/50 text-rose-300 text-xs font-bold p-3 rounded-xl z-30 leading-relaxed"></div>
+    </div>
 
     <!-- شريط الأحداث الاقتصادية التفاعلي أسفل الشارت -->
     <div class="bg-[#0d141a] border-t border-slate-800 px-3 py-1.5 flex items-center justify-between text-[11px] overflow-x-auto gap-4">
@@ -197,12 +242,12 @@
           <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
           <span>الأخبار العالمية الهامة وتحديثات الأسواق</span>
         </h2>
-        <span class="text-[11px] text-slate-400">تحديث مباشر</span>
+        <span class="text-[11px] text-slate-500">عناوين ثابتة — مش محدّثة آليًا</span>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs" id="globalNewsGrid">
         <article class="bg-[#111922] border border-slate-800 hover:border-emerald-500/40 rounded-xl p-3 transition">
           <div class="flex items-center justify-between text-[11px] text-emerald-400 mb-1">
-            <span>الأسواق العالمية • منذ 14 دقيقة</span>
+            <span>الأسواق العالمية • نص ثابت</span>
             <span class="bg-emerald-500/10 px-1.5 py-0.5 rounded">مؤثر</span>
           </div>
           <h3 class="font-bold text-slate-100 mb-1">ترقب الأسواق لبيانات التضخم الأمريكية وتأثيرها على الذهب والدولار</h3>
@@ -210,7 +255,7 @@
         </article>
         <article class="bg-[#111922] border border-slate-800 hover:border-emerald-500/40 rounded-xl p-3 transition">
           <div class="flex items-center justify-between text-[11px] text-sky-400 mb-1">
-            <span>البورصة المصرية EGX • منذ 32 دقيقة</span>
+            <span>البورصة المصرية EGX • نص ثابت</span>
             <span class="bg-sky-500/10 px-1.5 py-0.5 rounded">متابعة</span>
           </div>
           <h3 class="font-bold text-slate-100 mb-1">سيولة مؤسسية قوية تدعم أسهم البتروكيماويات والأسمدة في مؤشر EGX30</h3>
@@ -218,7 +263,7 @@
         </article>
         <article class="bg-[#111922] border border-slate-800 hover:border-emerald-500/40 rounded-xl p-3 transition">
           <div class="flex items-center justify-between text-[11px] text-amber-400 mb-1">
-            <span>العملات الرقمية • منذ 48 دقيقة</span>
+            <span>العملات الرقمية • نص ثابت</span>
             <span class="bg-amber-500/10 px-1.5 py-0.5 rounded">زخم مرتفع</span>
           </div>
           <h3 class="font-bold text-slate-100 mb-1">البيتكوين يحافظ على تداوله أعلى مناطق السيولة الشرائية على إطار 4 ساعات</h3>
@@ -245,337 +290,624 @@
   </div>
 
   <script>
-    // بيانات شريط الأصول العلوي القابل للتعديل
-    let tickerItems = [
-      { symbol: 'BTC/USDT', price: '96,420.50', change: '+2.84%', up: true },
-      { symbol: 'ETH/USDT', price: '3,685.20', change: '+1.92%', up: true },
-      { symbol: 'GOLD', price: '2,648.80', change: '+0.65%', up: true },
-      { symbol: 'EGX30', price: '30,845.10', change: '+1.15%', up: true },
-      { symbol: 'ABUK.CA', price: '58.40', change: '-0.42%', up: false },
-      { symbol: 'COMI.CA', price: '82.15', change: '+1.30%', up: true },
-      { symbol: 'NASDAQ', price: '21,490.00', change: '+0.94%', up: true }
+    /* ================= WinChart — بيانات حقيقية من Yahoo Finance =================
+       كل شمعة على الشارت جاية من Yahoo. مفيش أي بيانات مولّدة. لو التحميل فشل
+       بيظهر خطأ صريح والشارت بيفضل فاضي. */
+
+    const PROXY = 'https://api.allorigins.win/raw?url=';
+    const YF = 'https://query1.finance.yahoo.com/v8/finance/chart/';
+    const EGX_SYMBOLS = [{"s": "^CASE30", "n": "EGX 30 Index"}, {"s": "AALR.CA", "n": "General Co. for Land Reclamation Development & Reconstruction"}, {"s": "ABUK.CA", "n": "Abou Kir Fertilizers & Chemical Industries Co."}, {"s": "ACAMD.CA", "n": "Arab Co. for Asset Management & Development"}, {"s": "ACGC.CA", "n": "Arab Cotton Ginning Co."}, {"s": "ADCI.CA", "n": "Arab Pharmaceuticals"}, {"s": "ADIB.CA", "n": "Abu Dhabi Islamic Bank-Egypt"}, {"s": "ADPC.CA", "n": "Arab Dairy Products Co. Arab Dairy - Panda"}, {"s": "AFDI.CA", "n": "Alahly For Development & Investment"}, {"s": "AFMC.CA", "n": "Alexandria Flour Mills Co."}, {"s": "AIFI.CA", "n": "Atlas for Investment & Food Industries SAE"}, {"s": "AJWA.CA", "n": "Ajwa for Food Industries Co. Egypt"}, {"s": "ALCN.CA", "n": "Alexandria Containers & Goods"}, {"s": "ALUM.CA", "n": "Arab Aluminum Co. SAE"}, {"s": "AMER.CA", "n": "Amer Group Holding"}, {"s": "AMES.CA", "n": "Alexandria New Medical Center Co."}, {"s": "AMIA.CA", "n": "Arab Moltaqa Investments Company"}, {"s": "AMOC.CA", "n": "Alexandria Mineral Oils Co."}, {"s": "AMPI.CA", "n": "AL Moasher Pay for Electronic Payment and Collection (S.A.E)"}, {"s": "APSW.CA", "n": "Arab Polvara Spinning & Weaving Co."}, {"s": "ARAB.CA", "n": "Arab Developers Holding"}, {"s": "ARCC.CA", "n": "Arabian Cement Company"}, {"s": "AREH.CA", "n": "Egyptian Real Estate Group"}, {"s": "ASCM.CA", "n": "ASEC Co. for Mining"}, {"s": "ASPI.CA", "n": "Aspire Capital Holding for Financial Investments"}, {"s": "ATLC.CA", "n": "Al Tawfeek Leasing Company-A.T.LEASE"}, {"s": "ATQA.CA", "n": "Misr National Steel"}, {"s": "AXPH.CA", "n": "Alexandria Company for Pharmaceuticals and Chemical Industries"}, {"s": "BIDI.CA", "n": "El Badr Investment and Development - BID"}, {"s": "BIGP.CA", "n": "ElBarbary Investment Group"}, {"s": "BINV.CA", "n": "B Investments Holding SAE"}, {"s": "BIOC.CA", "n": "GlaxoSmithKline S.A.E."}, {"s": "BTFH.CA", "n": "Beltone Holding"}, {"s": "CAED.CA", "n": "Cairo Educational Services"}, {"s": "CANA.CA", "n": "Suez Canal Bank SAE"}, {"s": "CCAP.CA", "n": "QALA For Financial Investments"}, {"s": "CCRS.CA", "n": "Gulf Canadian Real Estate Investment Co."}, {"s": "CEFM.CA", "n": "Middle Egypt Flour Mills"}, {"s": "CERA.CA", "n": "Arab Ceramic Co. - Ceramica Remas"}, {"s": "CFGH.CA", "n": "Concrete Fashion Group for Commercial and Industrial Investments S.A.E"}, {"s": "CICH.CA", "n": "CI Capital Holding for Financial Investments"}, {"s": "CIEB.CA", "n": "Credit Agricole Egypt"}, {"s": "CIRA.CA", "n": "Cairo For Investment And Real Estate Developments -CIRA Education"}, {"s": "CLHO.CA", "n": "Cleopatra Hospital Company"}, {"s": "CNFN.CA", "n": "Contact Financial Holding SAE"}, {"s": "COMI.CA", "n": "Commercial International Bank - Egypt (CIB) S.A.E."}, {"s": "COPR.CA", "n": "Cooper for Commercial Investment & Real Estate Development"}, {"s": "COSG.CA", "n": "Cairo Oils & Soap"}, {"s": "CPCI.CA", "n": "Kahira Pharmaceuticals & Chemical Industries Co."}, {"s": "CSAG.CA", "n": "Canal Shipping Agencies Co."}, {"s": "DAPH.CA", "n": "Development & Engineering Consultants"}, {"s": "DCCC.CA", "n": "Damietta Container and Cargo Handling"}, {"s": "DEIN.CA", "n": "Delta Insurance"}, {"s": "DOMT.CA", "n": "Arabian Food Industries Co."}, {"s": "DSCW.CA", "n": "Dice Sports & Casual Wear Manufacturers SAE"}, {"s": "DTPP.CA", "n": "Delta for Printing & Packaging"}, {"s": "EALR.CA", "n": "El Arabia for Land Reclamation"}, {"s": "EASB.CA", "n": "Egyptian Arabian Company for Securities Brokerage EAC"}, {"s": "EAST.CA", "n": "Eastern Company"}, {"s": "EBSC.CA", "n": "Osool ESB Securities Brokerage"}, {"s": "ECAP.CA", "n": "El Ezz Ceramics & Porcelain Co. (Gemma)"}, {"s": "EDFM.CA", "n": "East Delta Flour Mills Co."}, {"s": "EEII.CA", "n": "El Arabia Engineering Industries"}, {"s": "EFIC.CA", "n": "Egyptian Financial & Industrial Co."}, {"s": "EFID.CA", "n": "Edita Food Industries SAE"}, {"s": "EFIH.CA", "n": "e-finance for Digital and Financial Investments S.A.E."}, {"s": "EGAL.CA", "n": "Egypt Aluminum"}, {"s": "EGAS.CA", "n": "Egypt Gas Co."}, {"s": "EGBE.CA", "n": "Egyptian Gulf Bank"}, {"s": "EGCH.CA", "n": "Egyptian Chemical Industries"}, {"s": "EGREF.CA", "n": "Egyptians Real Estate Fund"}, {"s": "EGSA.CA", "n": "Egyptian Satellite Co."}, {"s": "EGTS.CA", "n": "Egyptian for Tourism Resorts"}, {"s": "EHDR.CA", "n": "Egyptians Housing Development & Reconstruction"}, {"s": "ELEC.CA", "n": "Electro Cable Egypt"}, {"s": "ELKA.CA", "n": "El Kahera Housing"}, {"s": "ELNA.CA", "n": "El Nasr for Manufacturing Agricultural Crops"}, {"s": "ELSH.CA", "n": "El-Shams Housing & Development SA"}, {"s": "ELWA.CA", "n": "Elwadi for International Investment & Development"}, {"s": "EMFD.CA", "n": "Emaar Misr for Development SAE"}, {"s": "ENGC.CA", "n": "Industrial Engineering Co. for Construction & Development"}, {"s": "EOSB.CA", "n": "El Orouba Securities Brokerage"}, {"s": "EPCO.CA", "n": "Egypt for Poultry Co."}, {"s": "EPPK.CA", "n": "El Ahram Co. for Printing & Packing"}, {"s": "ETEL.CA", "n": "Telecom Egypt"}, {"s": "ETRS.CA", "n": "Egyptian Transport And Commercial Services Co. (Egytrans Nosco)"}, {"s": "EXPA.CA", "n": "Export Development Bank of Egypt"}, {"s": "FAIT.CA", "n": "Faisal Islamic Bank of Egypt"}, {"s": "FAITA.CA", "n": "Faisal Islamic Bank of Egypt"}, {"s": "FERC.CA", "n": "Ferchem Misr Co. for Fertilizers & Chemicals"}, {"s": "FIRE.CA", "n": "First Investment & Real Estate Development"}, {"s": "FNAR.CA", "n": "Al Fanar Contracting Construction Trade Import & Export Co."}, {"s": "FTNS.CA", "n": "Fitness Prime"}, {"s": "FWRY.CA", "n": "Fawry For Banking Technology And Electronic Payment"}, {"s": "GBCO.CA", "n": "GB Corp"}, {"s": "GDWA.CA", "n": "Gadwa For Industrial Development"}, {"s": "GGCC.CA", "n": "Giza General Contracting & Real Estate Investment"}, {"s": "GIHD.CA", "n": "Gharbia Islamic Housing Development"}, {"s": "GMCI.CA", "n": "GMC Group for Industrial Commercial & Financial Investments"}, {"s": "GPPL.CA", "n": "Golden Pyramids Plaza"}, {"s": "GRCA.CA", "n": "Grand Investment Capital"}, {"s": "GSSC.CA", "n": "General Silos & Storage Co."}, {"s": "HDBK.CA", "n": "Housing & Development Bank"}, {"s": "HELI.CA", "n": "Heliopolis Housing"}, {"s": "HRHO.CA", "n": "EFG Holding S.A.E."}, {"s": "IBCT.CA", "n": "International Business Corp. for Trading & Agencies"}, {"s": "ICFC.CA", "n": "International Co. for Fertilizers & Chemicals"}, {"s": "ICID.CA", "n": "International Company for Investment & Development"}, {"s": "ICLE.CA", "n": "International Co. for Leasing SAE"}, {"s": "IDRE.CA", "n": "Ismailia Development & Real Estate Co."}, {"s": "IEEC.CA", "n": "Industrial & Engineering Enterprises Co."}, {"s": "IFAP.CA", "n": "International Agricultural Products"}, {"s": "INEG.CA", "n": "Integrated Engineering Group S.A.E"}, {"s": "INFI.CA", "n": "Ismailia National Food Industries"}, {"s": "IRON.CA", "n": "Egyptian Iron & Steel"}, {"s": "ISMA.CA", "n": "Ismailia Misr Poultry"}, {"s": "ISMQ.CA", "n": "Iron & Steel for Mines & Quarries"}, {"s": "ISPH.CA", "n": "Ibnsina Pharma"}, {"s": "JUFO.CA", "n": "Juhayna Food Industries"}, {"s": "KABO.CA", "n": "El Nasr Clothing & Textiles Co."}, {"s": "KWIN.CA", "n": "El Kahera El Watania Investment"}, {"s": "KZPC.CA", "n": "Kafr El Zayat Pesticides & Chemical Co."}, {"s": "LCSW.CA", "n": "Lecico Egypt SAE"}, {"s": "LUTS.CA", "n": "Lotus For Agricultural Investments And Development"}, {"s": "MAAL.CA", "n": "Marseilla Al Masreia Al Khalegeya for Holding Investment"}, {"s": "MASR.CA", "n": "Madinet Masr for Housing & Development"}, {"s": "MBEG.CA", "n": "MB for Engineering & Contracting"}, {"s": "MBSC.CA", "n": "Misr Beni Suef Cement Co. SAE"}, {"s": "MCQE.CA", "n": "Misr Cement Co. (Qena)"}, {"s": "MCRO.CA", "n": "Macro Group Pharmaceutical S.A.E."}, {"s": "MEGM.CA", "n": "Middle East Glass Manufacturing SAE"}, {"s": "MENA.CA", "n": "Mena Touristic & Real Estate Investment"}, {"s": "MEPA.CA", "n": "Medical Packaging Company"}, {"s": "MFPC.CA", "n": "Misr Fertilizers Production Company MOPCO"}, {"s": "MFSC.CA", "n": "Misr Duty Free Shops Co."}, {"s": "MHOT.CA", "n": "Misr Hotels Co."}, {"s": "MICH.CA", "n": "Misr Chemical Industries Ltd."}, {"s": "MILS.CA", "n": "North Cairo Mills Co."}, {"s": "MIPH.CA", "n": "Minapharm Pharmaceuticals"}, {"s": "MISR.CA", "n": "MISR Intercontinental for Granite & Marble"}, {"s": "MMAT.CA", "n": "Marsa Marsa Alam for Tourism Development"}, {"s": "MOED.CA", "n": "Egyptian Modern Education Systems"}, {"s": "MOIL.CA", "n": "Maridive & Oil Services SAE"}, {"s": "MOIN.CA", "n": "Mohandes Insurance Co."}, {"s": "MOSC.CA", "n": "Misr Oils & Soap Co."}, {"s": "MPCI.CA", "n": "Memphis Pharmaceutical & Chemical Industries"}, {"s": "MPCO.CA", "n": "Mansourah Poultry Co."}, {"s": "MPRC.CA", "n": "Egyptian Media Production City"}, {"s": "MTIE.CA", "n": "MM Group for Industry & International Trade"}, {"s": "NAHO.CA", "n": "Naeem Holding Co."}, {"s": "NCCW.CA", "n": "Nasr Co. for Civil Works"}, {"s": "NDRL.CA", "n": "National Drilling Co."}, {"s": "NEDA.CA", "n": "Northern Upper Egypt Development & Agricultural Production"}, {"s": "NHPS.CA", "n": "National Housing for Professional Syndicates"}, {"s": "NINH.CA", "n": "Nozha International Hospital"}, {"s": "NIPH.CA", "n": "El-Nile Co. for Pharmaceuticals & Chemical Industries"}, {"s": "OBRI.CA", "n": "El Obour Real Estate Investment"}, {"s": "OCDI.CA", "n": "Six of October Development & Investment (SODIC)"}, {"s": "OCPH.CA", "n": "October Pharma Co."}, {"s": "ODIN.CA", "n": "ODIN Investments"}, {"s": "OFH.CA", "n": "O B Financial Holding"}, {"s": "OIH.CA", "n": "Orascom Investment Holding SAE"}, {"s": "OLFI.CA", "n": "Obour Land for Food Industries"}, {"s": "ORHD.CA", "n": "Orascom Development Egypt (S.A.E)"}, {"s": "ORWE.CA", "n": "Oriental Weavers Carpet"}, {"s": "PHAR.CA", "n": "Egyptian International Pharmaceutical Industries Co."}, {"s": "PHDC.CA", "n": "Palm Hills Development Co."}, {"s": "PHTV.CA", "n": "Pyramisa Hotels"}, {"s": "POUL.CA", "n": "Cairo Poultry Co."}, {"s": "PRCL.CA", "n": "General Co. for Ceramic & Porcelain Products"}, {"s": "PRDC.CA", "n": "Pioneers Properties for Urban Development"}, {"s": "PRMH.CA", "n": "Prime Holding"}, {"s": "RACC.CA", "n": "Raya Contact Center"}, {"s": "RAKT.CA", "n": "Rakta Paper Manufacturing"}, {"s": "RAYA.CA", "n": "Raya Holding for Financial Investments SAE"}, {"s": "RKAZ.CA", "n": "REKAZ Financial Holding"}, {"s": "RMDA.CA", "n": "Tenth of Ramadan Pharmaceutical Industries & Diagnostic-Rameda"}, {"s": "ROTO.CA", "n": "Rowad Tourism (Al Rowad) Co"}, {"s": "RREI.CA", "n": "Arab Real Estate Investment Co."}, {"s": "RTVC.CA", "n": "Remco for Touristic Villages Construction"}, {"s": "RUBX.CA", "n": "Rubex International for Plastic & Acrylic Manufacturing"}, {"s": "SAIB.CA", "n": "Societe Arabe Internationale de Banque"}, {"s": "SAUD.CA", "n": "Al Baraka Bank Egypt"}, {"s": "SCEM.CA", "n": "Sinai Cement Co."}, {"s": "SCFM.CA", "n": "South Cairo & Giza Mills & Bakeries"}, {"s": "SCTS.CA", "n": "Sues Canal Co. for Technology Settling"}, {"s": "SDTI.CA", "n": "Sharm Dreams Co. for Tourism Investment"}, {"s": "SEIG.CA", "n": "Saudi Egyptian Investment & Finance Co. SAE"}, {"s": "SIPC.CA", "n": "Sabaa International Company for Pharmaceutial and Chemical Industry"}, {"s": "SKPC.CA", "n": "Sidi Kerir Petrochemicals"}, {"s": "SMFR.CA", "n": "Samad Misr-EGYFERT"}, {"s": "SNFC.CA", "n": "Sharkia National Food"}, {"s": "SPHT.CA", "n": "El Shams Pyramids Co. for Hotels & Touristic Projects SAE"}, {"s": "SPIN.CA", "n": "Alexandria Spinning & Weaving"}, {"s": "SPMD.CA", "n": "Speed Medical SAE"}, {"s": "SUGR.CA", "n": "Delta Sugar"}, {"s": "SVCE.CA", "n": "South Valley Cement Co."}, {"s": "SWDY.CA", "n": "El Sewedy Electric Company"}, {"s": "TALM.CA", "n": "Taaleem Management Services S.A.E"}, {"s": "TMGH.CA", "n": "Talaat Moustafa Group Holding"}, {"s": "TRTO.CA", "n": "TransOceans Tours"}, {"s": "UEFM.CA", "n": "Upper Egypt Flour Mills Co."}, {"s": "UEGC.CA", "n": "El-Saeed Contracting & Real Estate Investment Co. SCCD"}, {"s": "UNIP.CA", "n": "Universal Co. for Paper & Packaging Materials-Unipack"}, {"s": "UNIT.CA", "n": "United Housing Construction SA"}, {"s": "WCDF.CA", "n": "Middle & West Delta Flour Mills Co."}, {"s": "WKOL.CA", "n": "Wadi Kom Ombo Land Reclamation"}, {"s": "ZEOT.CA", "n": "Extracted Oils & Derivatives Co."}, {"s": "ZMID.CA", "n": "Zahraa Maadi Investment & Development"}, {"s": "ACAP.CA", "n": "A Capital Holding"}, {"s": "ACFR.CA", "n": "Alexandria Company For Refractories"}, {"s": "ACTF.CA", "n": "Act Financial"}, {"s": "ADRI.CA", "n": "Arab Development & Real Estate Investment"}, {"s": "AIDC.CA", "n": "Arabia for Investment and Development"}, {"s": "AIH.CA", "n": "Arabia Investments Holding SAE"}, {"s": "ALEX.CA", "n": "Alexandria Cement Co."}, {"s": "ALXD.CA", "n": "Alexandria For Investment and Urban Development"}, {"s": "AMII.CA", "n": "Arabian Metal Industries and Industrial Investments"}, {"s": "ANCC.CA", "n": "ALNAHDA Industrial Co."}, {"s": "APPC.CA", "n": "Advanced Pharmaceutical Packaging Co."}, {"s": "APPF.CA", "n": "Alamal Alsharif for Plastics"}, {"s": "BONY.CA", "n": "Bonyan for Development and Trade"}, {"s": "BQDC.CA", "n": "Banque du Caire"}, {"s": "CID.CA", "n": "Chemical Development Industries (CID)"}, {"s": "CPME.CA", "n": "Catalyst Partners Middle East"}, {"s": "CRST.CA", "n": "Creast Mark For Contracting And Real Estate Development"}, {"s": "DCRC.CA", "n": "Delta Construction & Rebuilding Co."}, {"s": "DGTZ.CA", "n": "Digitize for Investment And Technology"}, {"s": "EEP.CA", "n": "Egypt Education Platform - EEP"}, {"s": "EFAC.CA", "n": "Egyptian Ferro All Egp10"}, {"s": "EGOTH.CA", "n": "El Masreyah Touris Egp100"}, {"s": "EGS30AJ1C016-EGP.CA", "n": "International Dry Ice Co."}, {"s": "EGS370O1C013.CA", "n": "National Printing"}, {"s": "EGS3E071C013-EGP.CA", "n": "Acrow Misr"}, {"s": "EGS3I0S1C019.CA", "n": "Future Care For Medical Industries"}, {"s": "EGS48271C018-EGP.CA", "n": "Egypt - South Africa for Communication"}, {"s": "EGS65101C015.CA", "n": "National Investment & Reconstruction"}, {"s": "EGS65621C012.CA", "n": "El Nasr Housing & Egp5"}, {"s": "EGS65861C014.CA", "n": "Egyptian Contracting Co.-AL- ABD"}, {"s": "EGS659O1C015.CA", "n": "Misr Kuwait Investment & Trading Co."}, {"s": "EGS72L31C011.CA", "n": "SOLARSOL For Energy"}, {"s": "EGWA.CA", "n": "General Warehouses of Egypt"}, {"s": "EITP.CA", "n": "Egyptian International Tourism Projects"}, {"s": "ELAB.CA", "n": "Egyptian Linear Alkyl Benzene Company"}, {"s": "ENPI.CA", "n": "Engineering for the Petroleum and Process Industries"}, {"s": "GEOS.CA", "n": "Geos for trading and contracting"}, {"s": "GGRN.CA", "n": "Gogreen for Agricultural Investment and Development Company"}, {"s": "GOUR.CA", "n": "Gourmet Egypt.Com Foods"}, {"s": "GPIM.CA", "n": "GPI For Urban Growth"}, {"s": "GROV.CA", "n": "Grova Special Purpose Acquisition Company"}, {"s": "GTEX.CA", "n": "G-TEX for Commercial and Industrial Investments S.A.E"}, {"s": "GTHE.CA", "n": "Global Telecom Holding S.A.E."}, {"s": "GTWL.CA", "n": "Golden Textiles & Clothes Wool"}, {"s": "HBCO.CA", "n": "Heibco for Commercial Investments & Real Estate Development"}, {"s": "HDST.CA", "n": "HEDGESTONE INVESTMENT"}, {"s": "IRAX.CA", "n": "El Ezz Aldekhela Steel-Alexandria"}, {"s": "KNGC.CA", "n": "EL- Nasr Glass And Crystal"}, {"s": "KORA.CA", "n": "KORRA"}, {"s": "KRDI.CA", "n": "Al Khair River for Development Agriculture Investment and Environmental Services"}, {"s": "LKGP.CA", "n": "The Holding Company for Financial Investment - The Lakah Group"}, {"s": "MITR.CA", "n": "Misr Travel&Touris Egp6"}, {"s": "MLIC.CA", "n": "Misr Life Insurance"}, {"s": "MMHC.CA", "n": "El Mamoura Company For Construction & Tourism Development"}, {"s": "NAMI.CA", "n": "National Asset Management And Investment"}, {"s": "NARE.CA", "n": "Naeem Real Estate Holding Group"}, {"s": "NBCC.CA", "n": "ALNASR For Building And Construction Company"}, {"s": "NBKE.CA", "n": "National Bank of Kuwait - Egypt"}, {"s": "NCGC.CA", "n": "Nile Cotton Ginning"}, {"s": "NFCI.CA", "n": "ELNASR Co For Fertilizers And Chemical Industries"}, {"s": "NMIN.CA", "n": "El Nasr Mining Co Egp10"}, {"s": "OCAP.CA", "n": "OG Capital For Investments SPAC"}, {"s": "ORAS.CA", "n": "Orascom Construction Plc"}, {"s": "PACH.CA", "n": "Paints & Chemical Industries Co."}, {"s": "PHGC.CA", "n": "Premium Healthcare Group"}, {"s": "PMSC.CA", "n": "Petroleum Marine Services Company"}, {"s": "POCO.CA", "n": "Port Said Container And Cargo Handling"}, {"s": "QNBE.CA", "n": "Qatar National Bank"}, {"s": "RMTV.CA", "n": "Rowad Misr Tourism Investment"}, {"s": "SIEG.CA", "n": "Egyptian Company for Pipes and Cement Products -Siegwart"}, {"s": "SINA.CA", "n": "Sinai Manganese Company"}, {"s": "SMPP.CA", "n": "Modern Shorouk Printing & Packaging"}, {"s": "SNFI.CA", "n": "Souhag National Food Industries"}, {"s": "SPRK.CA", "n": "Spark For Acquisition - SPAC"}, {"s": "SUCE.CA", "n": "Suez Cement Co."}, {"s": "TANM.CA", "n": "Tanmiya for Real Estate Investment"}, {"s": "TAQA.CA", "n": "TAQA Arabia"}, {"s": "TORA.CA", "n": "Tourah Cement Co"}, {"s": "TOUR.CA", "n": "Tourism Urbanization"}, {"s": "TWSA.CA", "n": "Tawasoa Factoring"}, {"s": "TYCN.CA", "n": "Tycoon Holding Company For Financial Investments"}, {"s": "UBEE.CA", "n": "United Bank SAE"}, {"s": "UPMS.CA", "n": "Union Pharmacist Company For Medical Services And Investment"}, {"s": "UTOP.CA", "n": "Utopia Real Estate Investment & Tourism SAE"}, {"s": "VALU.CA", "n": "U Consumer Finance S.A.E"}, {"s": "VERT.CA", "n": "Vertika for Industry & Trade"}, {"s": "VLMR.CA", "n": "Valmore Holding"}, {"s": "VLMRA.CA", "n": "Valmore Holding"}, {"s": "WATP.CA", "n": "Modern Co. for Water Proofing"}, {"s": "YAYT.CA", "n": "Spring & Transportation Needs Manufacturing Co."}];
+
+    const MARKETS = [
+      { id: 'egx', label: '🇪🇬 مصر EGX', list: EGX_SYMBOLS },
+      { id: 'us', label: '🇺🇸 أمريكا', list: [
+        { s: '^GSPC', n: 'S&P 500' }, { s: '^DJI', n: 'Dow Jones' }, { s: '^IXIC', n: 'Nasdaq Composite' },
+        { s: 'AAPL', n: 'Apple' }, { s: 'MSFT', n: 'Microsoft' }, { s: 'NVDA', n: 'NVIDIA' }, { s: 'TSLA', n: 'Tesla' },
+        { s: 'AMZN', n: 'Amazon' }, { s: 'GOOGL', n: 'Alphabet' }, { s: 'META', n: 'Meta' }, { s: 'SPY', n: 'SPY ETF' }, { s: 'QQQ', n: 'QQQ ETF' }
+      ] },
+      { id: 'asia', label: '🌏 آسيا', list: [
+        { s: '^N225', n: 'Nikkei 225' }, { s: '^HSI', n: 'Hang Seng' }, { s: '000001.SS', n: 'Shanghai Composite' },
+        { s: '^KS11', n: 'KOSPI' }, { s: '^BSESN', n: 'BSE Sensex' }, { s: '7203.T', n: 'Toyota' },
+        { s: '9988.HK', n: 'Alibaba' }, { s: '005930.KS', n: 'Samsung Electronics' }
+      ] },
+      { id: 'oil', label: '🛢 النفط', list: [
+        { s: 'CL=F', n: 'Crude Oil WTI' }, { s: 'BZ=F', n: 'Brent Crude' }, { s: 'NG=F', n: 'Natural Gas' },
+        { s: 'RB=F', n: 'RBOB Gasoline' }, { s: 'XLE', n: 'Energy Select SPDR' }
+      ] },
+      { id: 'crypto', label: '₿ كريبتو', list: [
+        { s: 'BTC-USD', n: 'Bitcoin' }, { s: 'ETH-USD', n: 'Ethereum' }, { s: 'SOL-USD', n: 'Solana' },
+        { s: 'BNB-USD', n: 'BNB' }, { s: 'XRP-USD', n: 'XRP' }, { s: 'DOGE-USD', n: 'Dogecoin' }, { s: 'ADA-USD', n: 'Cardano' }
+      ] },
+      { id: 'metals', label: '🥇 المعادن', list: [
+        { s: 'GC=F', n: 'Gold' }, { s: 'SI=F', n: 'Silver' }, { s: 'PL=F', n: 'Platinum' },
+        { s: 'HG=F', n: 'Copper' }, { s: 'PA=F', n: 'Palladium' }
+      ] }
     ];
 
-    function renderTicker() {
-      const track = document.getElementById('tickerTrack');
-      const doubled = [...tickerItems, ...tickerItems];
-      track.innerHTML = doubled.map(item => `
-        <div class="flex items-center gap-1.5 shrink-0">
-          <span class="font-bold text-slate-200">${item.symbol}</span>
-          <span class="text-slate-300">${item.price}</span>
-          <span class="${item.up ? 'text-emerald-400' : 'text-rose-400'} font-bold">${item.change}</span>
-        </div>
-      `).join('');
-    }
+    const TF_MAP = {
+      '15m': { range: '5d',  interval: '15m', agg: 1, intra: true },
+      '1h':  { range: '3mo', interval: '60m', agg: 1, intra: true },
+      '4h':  { range: '1y',  interval: '60m', agg: 4, intra: true },
+      '1D':  { range: '2y',  interval: '1d',  agg: 1, intra: false },
+      '1W':  { range: '5y',  interval: '1wk', agg: 1, intra: false }
+    };
 
-    function openTickerModal() {
-      document.getElementById('tickerModal').classList.remove('hidden');
-      renderTickerEditList();
-    }
-    function closeTickerModal() {
-      document.getElementById('tickerModal').classList.add('hidden');
-    }
-    function renderTickerEditList() {
-      const list = document.getElementById('tickerEditList');
-      list.innerHTML = tickerItems.map((item, idx) => `
-        <div class="flex items-center justify-between bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg">
-          <div>
-            <span class="font-bold text-white">${item.symbol}</span>
-            <span class="text-slate-400 mr-2">${item.price}</span>
-          </div>
-          <button onclick="removeTickerItem(${idx})" class="text-rose-400 hover:text-rose-300 font-bold">حذف</button>
-        </div>
-      `).join('');
-    }
-    function addTickerItem() {
-      const sym = document.getElementById('newTickerSymbol').value.trim().toUpperCase();
-      const prc = document.getElementById('newTickerPrice').value.trim() || '100.00';
-      if (!sym) return;
-      tickerItems.push({ symbol: sym, price: prc, change: '+0.50%', up: true });
-      document.getElementById('newTickerSymbol').value = '';
-      document.getElementById('newTickerPrice').value = '';
-      renderTicker();
-      renderTickerEditList();
-    }
-    function removeTickerItem(idx) {
-      tickerItems.splice(idx, 1);
-      renderTicker();
-      renderTickerEditList();
-    }
+    const state = {
+      symbol: 'ABUK.CA', name: 'أبو قير للأسمدة', market: 'egx', tf: '1D',
+      candles: [], ok: false, busy: false,
+      drawings: [], drawMode: 'none', pending: null, aiLines: []
+    };
 
-    // إعداد الشارت التفاعلي
-    const chartEl = document.getElementById('chartContainer');
+    function $(id) { return document.getElementById(id); }
+    function fmt(n) { return n == null ? '—' : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+    /* ---------------- الشارت ---------------- */
+    const chartEl = $('chartContainer');
     const chart = LightweightCharts.createChart(chartEl, {
-      layout: { background: { color: '#090e12' }, textColor: '#94a3b8' },
+      layout: { background: { color: '#090e12' }, textColor: '#94a3b8', fontFamily: 'Cairo, sans-serif' },
       grid: { vertLines: { color: '#131d26' }, horzLines: { color: '#131d26' } },
       crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
       rightPriceScale: { borderColor: '#1e293b' },
-      timeScale: { borderColor: '#1e293b', timeVisible: true }
+      timeScale: { borderColor: '#1e293b', timeVisible: false, secondsVisible: false },
+      localization: { priceFormatter: p => (p == null ? '' : p.toFixed(2)) }
     });
 
     const candleSeries = chart.addCandlestickSeries({
-      upColor: '#10b981', downColor: '#ef4444',
-      borderVisible: false, wickUpColor: '#10b981', wickDownColor: '#ef4444'
+      upColor: '#10b981', downColor: '#ef4444', borderVisible: false,
+      wickUpColor: '#10b981', wickDownColor: '#ef4444'
     });
+    const ema20Series = chart.addLineSeries({ color: '#f59e0b', lineWidth: 2, priceLineVisible: false, lastValueVisible: false, title: 'EMA 20' });
+    const ema50Series = chart.addLineSeries({ color: '#38bdf8', lineWidth: 2, priceLineVisible: false, lastValueVisible: false, title: 'EMA 50' });
+    const volSeries = chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: '', lastValueVisible: false, priceLineVisible: false });
+    volSeries.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
 
-    const emaSeries = chart.addLineSeries({ color: '#38bdf8', lineWidth: 2, title: 'EMA 20' });
+    function sizeChart() {
+      const r = chartEl.getBoundingClientRect();
+      chart.applyOptions({ width: Math.floor(r.width), height: Math.floor(r.height) });
+    }
+    window.addEventListener('resize', sizeChart);
 
-    let candlesData = [];
-    let aiPriceLines = [];
-    let aiVisible = true;
-    let selectedSchool = 'SMC';
-    let manualRangeMode = false;
-    let rangePoints = [];
-
-    // إدارة العناصر النشطة في القائمة المنسدلة
-    let activeIndicators = [
-      { id: 'ema20', name: 'المتوسط المتحرك EMA 20', visible: true, type: 'indicator' }
-    ];
-
-    function generateCandles(basePrice = 96420.5) {
-      const data = [];
-      const emaData = [];
-      let price = basePrice * 0.92;
-      let time = Math.floor(Date.now() / 1000) - 90 * 86400;
-      for (let i = 0; i < 90; i++) {
-        const change = (Math.random() - 0.47) * (basePrice * 0.022);
-        const open = price;
-        const close = price + change;
-        const high = Math.max(open, close) + Math.random() * (basePrice * 0.01);
-        const low = Math.min(open, close) - Math.random() * (basePrice * 0.01);
-        data.push({ time, open: +open.toFixed(2), high: +high.toFixed(2), low: +low.toFixed(2), close: +close.toFixed(2) });
-        emaData.push({ time, value: +((open + close) / 2).toFixed(2) });
-        price = close;
-        time += 86400;
+    /* ---------------- أدوات مساعدة ---------------- */
+    function ema(values, period) {
+      const k = 2 / (period + 1), out = new Array(values.length).fill(null);
+      let sum = 0, prev = null;
+      for (let i = 0; i < values.length; i++) {
+        if (i < period - 1) { sum += values[i]; continue; }
+        if (i === period - 1) { sum += values[i]; prev = sum / period; out[i] = prev; continue; }
+        prev = values[i] * k + prev * (1 - k);
+        out[i] = prev;
       }
-      candlesData = data;
-      candleSeries.setData(data);
-      emaSeries.setData(emaData);
-      chart.timeScale().fitContent();
+      return out;
     }
 
-    function changeSymbol(val) {
-      const select = document.getElementById('symbolSelect');
-      const opt = select.options[select.selectedIndex];
-      const basePrice = parseFloat(opt.getAttribute('data-price'));
-      const src = opt.getAttribute('data-source');
-      document.getElementById('dataSourceTag').textContent = `المصدر: ${src}`;
-      clearAiAnalysis();
-      generateCandles(basePrice);
+    function yahooDate(ts) {
+      const d = new Date(ts * 1000);
+      const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+      return p; // YYYY-MM-DD
+    }
+    function yahooDateAr(ts) {
+      const d = new Date(ts * 1000);
+      return new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+    }
+
+    /* ---------------- التحميل من Yahoo ---------------- */
+    async function fetchSeries(symbol, tf) {
+      const cfg = TF_MAP[tf] || TF_MAP['1D'];
+      const url = YF + encodeURIComponent(symbol) + '?range=' + cfg.range + '&interval=' + cfg.interval;
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 25000);
+      let res;
+      try {
+        res = await fetch(PROXY + encodeURIComponent(url), { signal: ctl.signal });
+      } finally { clearTimeout(timer); }
+      if (!res.ok) throw new Error('HTTP ' + res.status + ' من وسيط البيانات');
+      const j = await res.json();
+      const r = j && j.chart && j.chart.result && j.chart.result[0];
+      if (!r || !r.timestamp) throw new Error('Yahoo رجّع رد فاضي');
+      const q = r.indicators.quote[0];
+      let bars = [];
+      for (let i = 0; i < r.timestamp.length; i++) {
+        if (q.open[i] == null || q.close[i] == null) continue;
+        bars.push({ t: r.timestamp[i], open: +q.open[i], high: +q.high[i], low: +q.low[i], close: +q.close[i], vol: q.volume[i] || 0 });
+      }
+      if (cfg.agg > 1 && bars.length) {
+        const bucket = {};
+        bars.forEach(b => {
+          const k = Math.floor(b.t / (3600 * cfg.agg)) * 3600 * cfg.agg;
+          const o = bucket[k];
+          if (!o) bucket[k] = { t: k, open: b.open, high: b.high, low: b.low, close: b.close, vol: b.vol };
+          else { o.high = Math.max(o.high, b.high); o.low = Math.min(o.low, b.low); o.close = b.close; o.vol += b.vol; }
+        });
+        bars = Object.keys(bucket).sort((a, b) => a - b).map(k => bucket[k]);
+      }
+      return { bars: bars, intra: cfg.intra };
+    }
+
+    /* ---------------- العرض ---------------- */
+    function setStatus(text, tone) {
+      const el = $('statusPill');
+      el.textContent = text;
+      el.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold ' +
+        (tone === 'ok' ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+         : tone === 'load' ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
+         : 'bg-rose-500/15 text-rose-300 border border-rose-500/30');
+    }
+
+    function showError(msg) {
+      state.ok = false;
+      state.candles = [];
+      candleSeries.setData([]); ema20Series.setData([]); ema50Series.setData([]); volSeries.setData([]);
+      clearDrawings(false);
+      const box = $('dataError');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      $('priceMain').textContent = '—';
+      $('priceChange').textContent = '';
+      $('sessionInfo').textContent = 'مفيش بيانات معروضة';
+      $('dataSourceTag').textContent = 'المصدر: غير متاح';
+      setStatus('تعذر التحميل', 'err');
+      setAiEnabled(false);
+    }
+
+    function setAiEnabled(on) {
+      const b = $('aiRunBtn');
+      b.disabled = !on;
+      b.classList.toggle('opacity-40', !on);
+      b.classList.toggle('cursor-not-allowed', !on);
+      $('aiDisabledNote').classList.toggle('hidden', on);
+    }
+
+    function render() {
+      const bars = state.candles;
+      candleSeries.setData(bars.map(b => ({ time: b.t, open: b.open, high: b.high, low: b.low, close: b.close })));
+      const closes = bars.map(b => b.close);
+      const e20 = ema(closes, 20), e50 = ema(closes, 50);
+      ema20Series.setData(bars.map((b, i) => ({ time: b.t, value: e20[i] })).filter(x => x.value != null));
+      ema50Series.setData(bars.map((b, i) => ({ time: b.t, value: e50[i] })).filter(x => x.value != null));
+      volSeries.setData(bars.map(b => ({ time: b.t, value: b.vol, color: b.close >= b.open ? 'rgba(16,185,129,0.45)' : 'rgba(239,68,68,0.45)' })));
+      chart.timeScale().applyOptions({ timeVisible: !!TF_MAP[state.tf].intra });
+      const from = Math.max(0, bars.length - 150);
+      chart.timeScale().setVisibleLogicalRange({ from: from, to: bars.length + 4 });
+
+      const last = bars[bars.length - 1], prev = bars[bars.length - 2] || last;
+      const diff = last.close - prev.close;
+      const pct = prev.close ? (diff / prev.close) * 100 : 0;
+      const up = diff >= 0;
+      $('priceMain').textContent = fmt(last.close);
+      $('priceMain').className = 'text-base font-extrabold ' + (up ? 'text-emerald-400' : 'text-rose-400');
+      $('priceChange').textContent = (up ? '+' : '') + diff.toFixed(2) + ' (' + (up ? '+' : '') + pct.toFixed(2) + '%)';
+      $('priceChange').className = 'text-[11px] font-bold ' + (up ? 'text-emerald-400' : 'text-rose-400');
+      $('sessionInfo').textContent = 'آخر جلسة: ' + yahooDateAr(last.t) + (state.tf === '1W' ? ' (أسبوع)' : '');
+      $('dataSourceTag').textContent = 'المصدر: Yahoo Finance';
+      setStatus('بيانات Yahoo مباشرة', 'ok');
+      setAiEnabled(true);
+      restoreDrawings();
+    }
+
+    async function loadSymbol(symbol, tf) {
+      symbol = (symbol || state.symbol).trim().toUpperCase();
+      if (!symbol.includes('.') && !symbol.startsWith('^') && !symbol.includes('-') && !symbol.includes('=')) symbol += '.CA';
+      state.symbol = symbol;
+      state.tf = tf || state.tf;
+      state.busy = true;
+      $('dataError').classList.add('hidden');
+      setStatus('جاري تحميل ' + symbol + ' …', 'load');
+      $('sessionInfo').textContent = 'تحميل…';
+      setAiEnabled(false);
+      try {
+        const out = await fetchSeries(symbol, state.tf);
+        if (!out.bars.length) throw new Error('مفيش شموع لهذا الرمز على الإطار ' + state.tf);
+        state.candles = out.bars;
+        state.ok = true;
+        const known = EGX_SYMBOLS.find(s => s.s === symbol);
+        state.name = known ? known.n : symbol;
+        render();
+        syncSymbolUI();
+      } catch (e) {
+        showError('تعذر تحميل بيانات ' + symbol + ' من Yahoo — ' + (e && e.message ? e.message : 'خطأ غير معروف') + '. مفيش أي سعر معروض لحد ما التحميل ينجح.');
+      } finally {
+        state.busy = false;
+      }
+    }
+
+    function syncSymbolUI() {
+      const sel = $('symbolSelect');
+      if (![...sel.options].some(o => o.value === state.symbol)) {
+        const o = document.createElement('option');
+        o.value = state.symbol; o.textContent = state.symbol;
+        sel.appendChild(o);
+      }
+      sel.value = state.symbol;
+      $('symSearch').value = '';
+      $('symResults').classList.add('hidden');
+    }
+
+    function changeSymbol(v) { loadSymbol(v, state.tf); }
+
+    function currentMarket() { return MARKETS.find(m => m.id === state.market) || MARKETS[0]; }
+    function currentList() { return currentMarket().list; }
+
+    function renderMarketOptions() {
+      const list = currentList();
+      const sel = $('symbolSelect');
+      sel.innerHTML = list.map(it => {
+        let label = it.n || it.s;
+        if (label.length > 34) label = label.slice(0, 32) + '…';
+        return '<option value="' + it.s + '">' + label + '</option>';
+      }).join('');
+      if ([...sel.options].some(o => o.value === state.symbol)) sel.value = state.symbol;
+      else if (list.length) sel.value = list[0].s;
+    }
+
+    function onMarketChange(mid) {
+      state.market = mid;
+      const list = currentList();
+      renderMarketOptions();
+      if (!list.length) { showError('مفيش رموز في السوق ده.'); return; }
+      loadSymbol(list[0].s, state.tf);
     }
 
     function setTimeframe(tf, btn) {
-      document.querySelectorAll('.tf-btn').forEach(b => {
-        b.className = 'tf-btn px-2 py-1 rounded text-slate-400 hover:text-white';
+      state.tf = tf;
+      document.querySelectorAll('.tf-btn').forEach(b => { b.classList.remove('bg-emerald-500/20', 'text-emerald-400', 'font-bold'); b.classList.add('text-slate-400'); });
+      if (btn) { btn.classList.add('bg-emerald-500/20', 'text-emerald-400', 'font-bold'); btn.classList.remove('text-slate-400'); }
+      loadSymbol(state.symbol, tf);
+    }
+
+    /* ---------------- البحث عن رمز ---------------- */
+    function renderSymbolResults(q) {
+      const box = $('symResults');
+      q = (q || '').trim().toUpperCase();
+      if (!q) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+      let hits = currentList().filter(s => s.s.indexOf(q) === 0 || s.s.indexOf(q) > 0 || (s.n || '').toUpperCase().indexOf(q) >= 0).slice(0, 8);
+      let html = hits.map(h => '<button onclick="pickSymbol(\'' + h.s + '\')" class="w-full text-right px-2.5 py-1.5 hover:bg-slate-800 text-xs flex items-center justify-between gap-2"><span class="font-bold text-white">' + h.s.replace('.CA', '') + '</span><span class="text-slate-400 truncate">' + (h.n || '') + '</span></button>').join('');
+      if (!hits.some(h => h.s === q) && q.length >= 2) {
+        const raw = /[.\-^=]/.test(q) ? q : q + '.CA';
+        html += '<button onclick="pickSymbol(\'' + raw + '\')" class="w-full text-right px-2.5 py-1.5 hover:bg-slate-800 text-xs text-emerald-400 font-bold">افتح الرمز ' + raw + '</button>';
+      }
+      box.innerHTML = html || '<div class="px-2.5 py-1.5 text-xs text-slate-500">مفيش نتيجة</div>';
+      box.classList.remove('hidden');
+    }
+    function pickSymbol(sym) { $('symResults').classList.add('hidden'); loadSymbol(sym, state.tf); }
+
+    /* ---------------- أدوات الرسم ---------------- */
+    function drawKey() { return 'wc_draw_' + state.symbol + '_' + state.tf; }
+
+    function saveDrawings() {
+      try {
+        const raw = state.drawings.map(d => d.type === 'hline'
+          ? { type: 'hline', price: d.price }
+          : { type: 'trend', a: d.a, b: d.b });
+        localStorage.setItem(drawKey(), JSON.stringify(raw));
+      } catch (e) {}
+    }
+
+    function addHLine(price, silent) {
+      const pl = candleSeries.createPriceLine({ price: price, color: '#f59e0b', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: '' });
+      state.drawings.push({ type: 'hline', price: price, pl: pl });
+      if (!silent) saveDrawings();
+    }
+
+    function addTrend(a, b, silent) {
+      const s = chart.addLineSeries({ color: '#f59e0b', lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+      s.setData([{ time: a.time, value: a.price }, { time: b.time, value: b.price }]);
+      state.drawings.push({ type: 'trend', a: a, b: b, series: s });
+      if (!silent) saveDrawings();
+    }
+
+    function clearDrawings(persist) {
+      state.drawings.forEach(d => {
+        try { if (d.pl) candleSeries.removePriceLine(d.pl); if (d.series) chart.removeSeries(d.series); } catch (e) {}
       });
-      btn.className = 'tf-btn px-2 py-1 rounded bg-emerald-500/20 text-emerald-400 font-bold';
-      const select = document.getElementById('symbolSelect');
-      const basePrice = parseFloat(select.options[select.selectedIndex].getAttribute('data-price'));
-      generateCandles(basePrice);
+      state.drawings = [];
+      state.drawMode = 'none';
+      state.pending = null;
+      $('drawHint').classList.add('hidden');
+      if (persist !== false) { try { localStorage.removeItem(drawKey()); } catch (e) {} }
     }
 
-    function toggleAiLab() {
-      document.getElementById('aiLabPanel').classList.toggle('hidden');
-    }
-
-    function selectSchool(school, btn) {
-      selectedSchool = school;
-      document.querySelectorAll('.school-btn').forEach(b => {
-        b.className = 'school-btn bg-slate-900 border border-slate-700 text-slate-300 hover:border-emerald-500/50 text-xs font-bold py-1.5 px-2 rounded-lg';
+    function restoreDrawings() {
+      state.drawings.forEach(d => {
+        try { if (d.pl) candleSeries.removePriceLine(d.pl); if (d.series) chart.removeSeries(d.series); } catch (e) {}
       });
-      btn.className = 'school-btn active bg-emerald-500/20 border border-emerald-500 text-emerald-300 text-xs font-bold py-1.5 px-2 rounded-lg';
+      state.drawings = [];
+      let saved = [];
+      try { saved = JSON.parse(localStorage.getItem(drawKey()) || '[]'); } catch (e) { saved = []; }
+      saved.forEach(d => {
+        if (d.type === 'hline') addHLine(d.price, true);
+        else if (d.type === 'trend') addTrend(d.a, d.b, true);
+      });
     }
 
-    function startManualRangeSelection() {
-      manualRangeMode = true;
-      rangePoints = [];
-      const status = document.getElementById('rangeStatusText');
-      status.classList.remove('hidden');
-      status.textContent = '🎯 اضغط على شمعة البداية ثم شمعة النهاية على الشارت...';
+    function startDraw(mode) {
+      state.drawMode = mode;
+      state.pending = null;
+      const hint = $('drawHint');
+      hint.textContent = mode === 'hline' ? 'اضغط على الشارت عند السعر اللي عايزه' : 'اضغط على نقطة البداية';
+      hint.classList.remove('hidden');
     }
 
-    chart.subscribeClick(param => {
-      if (!manualRangeMode || !param.time) return;
-      rangePoints.push(param.time);
-      const status = document.getElementById('rangeStatusText');
-      if (rangePoints.length === 1) {
-        status.textContent = '✅ تم تحديد البداية. الآن اضغط على شمعة النهاية...';
-      } else if (rangePoints.length === 2) {
-        manualRangeMode = false;
-        status.textContent = '🚀 تم تحديد النطاق بنجاح! جاري التحليل...';
-        setTimeout(() => {
-          status.classList.add('hidden');
-          runAiAnalysis('range');
-        }, 400);
+    chart.subscribeClick(function (param) {
+      if (state.drawMode === 'none' || !param.time || !param.point) return;
+      const price = candleSeries.coordinateToPrice(param.point.y);
+      if (price == null) return;
+      const hint = $('drawHint');
+      if (state.drawMode === 'hline') {
+        addHLine(+price.toFixed(3));
+        state.drawMode = 'none';
+        hint.classList.add('hidden');
+      } else if (state.drawMode === 'trend') {
+        if (!state.pending) {
+          state.pending = { time: param.time, price: +price.toFixed(3) };
+          hint.textContent = 'اضغط على نقطة النهاية';
+        } else {
+          addTrend(state.pending, { time: param.time, price: +price.toFixed(3) });
+          state.pending = null;
+          state.drawMode = 'none';
+          hint.classList.add('hidden');
+        }
       }
     });
 
-    function runAiAnalysis(mode) {
-      clearAiLinesOnly();
-      const slice = mode === 'range' ? candlesData.slice(-35) : candlesData.slice(-60);
-      const highs = slice.map(c => c.high);
-      const lows = slice.map(c => c.low);
-      const maxH = Math.max(...highs);
-      const minL = Math.min(...lows);
-      const eq = +((maxH + minL) / 2).toFixed(2);
-      const ote = +(minL + (maxH - minL) * 0.382).toFixed(2);
-      const fvg = +(minL + (maxH - minL) * 0.618).toFixed(2);
-
-      const levels = [
-        { label: `سيولة الشراء BSL (${selectedSchool})`, price: maxH, color: '#38bdf8' },
-        { label: `منطقة الفجوة السعرية FVG`, price: fvg, color: '#a855f7' },
-        { label: `خط التوازن EQ 50%`, price: eq, color: '#eab308' },
-        { label: `منطقة الدخول المثالية OTE`, price: ote, color: '#10b981' },
-        { label: `سيولة البيع SSL / الدعم`, price: minL, color: '#f43f5e' }
-      ];
-
-      aiPriceLines = levels.map(lvl => ({
-        ...lvl,
-        visible: true,
-        lineObj: candleSeries.createPriceLine({
-          price: lvl.price,
-          color: lvl.color,
-          lineWidth: 2,
-          lineStyle: LightweightCharts.LineStyle.Dashed,
-          axisLabelVisible: true,
-          title: lvl.label
-        })
-      }));
-
-      aiVisible = true;
-      document.getElementById('toggleOverlayBtn').textContent = '👁️ إخفاء الرسم';
-
-      // تحديث لوحة النتائج السفلية
-      document.getElementById('aiResultDrawer').classList.remove('hidden');
-      document.getElementById('aiResultTitle').textContent = `تحليل AI - مدرسة ${selectedSchool} (${mode === 'range' ? 'نطاق مخصص' : 'كامل الشاشة'})`;
-      document.getElementById('aiSummaryText').textContent =
-        `توافق فني قوي وفق مدرسة (${selectedSchool}) بين القاع ${minL} والقمة ${maxH}. السعر يحترم منطقة التوازن ${eq} مع وجود منطقة طلب مثالية عند ${ote} تدعم استمرار الزخم نحو سيولة الشراء ${maxH}.`;
-
-      document.getElementById('aiScenariosList').innerHTML = `
-        <div>• <strong class="text-emerald-400">السيناريو الإيجابي (SC1):</strong> الثبات أعلى ${ote} يدفع السعر لاختبار القمة ${maxH}.</div>
-        <div>• <strong class="text-rose-400">السيناريو البديل (SC2):</strong> كسر مستوى الدعم ${minL} بإغلاق واضح يلغي النظرة الشرائية.</div>
-      `;
-
-      renderObjectsTree();
-      syncAiToIndicatorsMenu();
-    }
-
-    function renderObjectsTree() {
-      const tree = document.getElementById('aiObjectsTree');
-      tree.innerHTML = aiPriceLines.map((item, idx) => `
-        <div class="flex items-center justify-between bg-slate-950/60 px-2.5 py-1 rounded border border-slate-800">
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" ${item.visible ? 'checked' : ''} onchange="toggleSingleAiLine(${idx})" class="accent-emerald-500">
-            <span style="color:${item.color}" class="font-bold">${item.label}</span>
-          </label>
-          <span class="text-slate-300 font-mono">${item.price}</span>
-        </div>
-      `).join('');
-    }
-
-    function toggleSingleAiLine(idx) {
-      const item = aiPriceLines[idx];
-      item.visible = !item.visible;
-      if (item.visible) {
-        item.lineObj = candleSeries.createPriceLine({
-          price: item.price, color: item.color, lineWidth: 2,
-          lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: item.label
-        });
-      } else if (item.lineObj) {
-        candleSeries.removePriceLine(item.lineObj);
-        item.lineObj = null;
-      }
-    }
-
-    function toggleAiOverlayVisibility() {
-      aiVisible = !aiVisible;
-      aiPriceLines.forEach((item, idx) => {
-        if (item.visible !== aiVisible) toggleSingleAiLine(idx);
+    /* ---------------- حفظ صورة الشارت ---------------- */
+    function exportPNG() {
+      if (!state.ok) return;
+      const dpr = window.devicePixelRatio || 1;
+      const w = chartEl.clientWidth, h = chartEl.clientHeight;
+      const out = document.createElement('canvas');
+      out.width = Math.floor(w * dpr); out.height = Math.floor(h * dpr + 34 * dpr);
+      const c = out.getContext('2d');
+      c.fillStyle = '#090e12';
+      c.fillRect(0, 0, out.width, out.height);
+      c.fillStyle = '#10b981';
+      c.font = 'bold ' + Math.round(15 * dpr) + 'px Cairo, sans-serif';
+      c.textAlign = 'right';
+      const last = state.candles[state.candles.length - 1];
+      c.fillText('WinChart  •  ' + state.symbol + '  •  ' + fmt(last.close) + '  •  ' + yahooDate(last.t), out.width - 12 * dpr, 22 * dpr);
+      const cr = chartEl.getBoundingClientRect();
+      chartEl.querySelectorAll('canvas').forEach(cv => {
+        const r = cv.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        try { c.drawImage(cv, (r.left - cr.left) * dpr, (r.top - cr.top) * dpr + 34 * dpr, r.width * dpr, r.height * dpr); } catch (e) {}
       });
-      renderObjectsTree();
-      document.getElementById('toggleOverlayBtn').textContent = aiVisible ? '👁️ إخفاء الرسم' : '👁️ إظهار الرسم';
+      const a = document.createElement('a');
+      a.download = state.symbol + '_winchart.png';
+      a.href = out.toDataURL('image/png');
+      document.body.appendChild(a); a.click(); a.remove();
     }
 
-    function clearAiLinesOnly() {
-      aiPriceLines.forEach(item => {
-        if (item.lineObj) candleSeries.removePriceLine(item.lineObj);
-      });
-      aiPriceLines = [];
-    }
-
-    function clearAiAnalysis() {
-      clearAiLinesOnly();
-      document.getElementById('aiResultDrawer').classList.add('hidden');
-      activeIndicators = activeIndicators.filter(i => i.type !== 'ai');
-      renderActiveIndicators();
-    }
-
-    function toggleResultBody() {
-      const body = document.getElementById('aiResultBody');
-      const chev = document.getElementById('drawerChevron');
-      body.classList.toggle('hidden');
-      chev.textContent = body.classList.contains('hidden') ? '▲' : '▼';
-    }
-
-    function syncAiToIndicatorsMenu() {
-      activeIndicators = activeIndicators.filter(i => i.type !== 'ai');
-      activeIndicators.push({ id: 'ai_layer', name: `تحليل AI (${selectedSchool})`, visible: true, type: 'ai' });
-      renderActiveIndicators();
-    }
-
-    function toggleIndicatorsDropdown() {
-      document.getElementById('indicatorsDropdown').classList.toggle('hidden');
-    }
+    /* ---------------- المؤشرات ---------------- */
+    let activeIndicators = [
+      { id: 'ema20', name: 'المتوسط المتحرك EMA 20', visible: true, type: 'indicator' },
+      { id: 'ema50', name: 'المتوسط المتحرك EMA 50', visible: true, type: 'indicator' },
+      { id: 'vol', name: 'حجم التداول (Volume)', visible: true, type: 'indicator' }
+    ];
 
     function renderActiveIndicators() {
-      document.getElementById('activeCountBadge').textContent = activeIndicators.length;
-      const list = document.getElementById('activeItemsList');
-      list.innerHTML = activeIndicators.map((ind, idx) => `
-        <div class="flex items-center justify-between bg-slate-900 border border-slate-800 px-2.5 py-1.5 rounded-lg">
-          <span class="font-bold ${ind.visible ? 'text-slate-200' : 'text-slate-500 line-through'}">${ind.name}</span>
-          <div class="flex items-center gap-1.5">
-            <button onclick="toggleIndicatorItem(${idx})" class="text-slate-300 hover:text-emerald-400" title="إظهار/إخفاء">${ind.visible ? '👁️' : '🙈'}</button>
-            <button onclick="removeIndicatorItem(${idx})" class="text-rose-400 hover:text-rose-300" title="حذف">✕</button>
-          </div>
-        </div>
-      `).join('');
+      $('activeCountBadge').textContent = activeIndicators.filter(i => i.visible).length;
+      $('activeItemsList').innerHTML = activeIndicators.map((ind, idx) => (
+        '<div class="flex items-center justify-between bg-slate-900 border border-slate-800 px-2.5 py-1.5 rounded-lg">' +
+          '<span class="font-bold ' + (ind.visible ? 'text-slate-200' : 'text-slate-500 line-through') + '">' + ind.name + '</span>' +
+          '<div class="flex items-center gap-1.5">' +
+            '<button onclick="toggleIndicatorItem(' + idx + ')" class="text-slate-300 hover:text-emerald-400">' + (ind.visible ? '👁️' : '🙈') + '</button>' +
+            '<button onclick="removeIndicatorItem(' + idx + ')" class="text-rose-400 hover:text-rose-300">✕</button>' +
+          '</div>' +
+        '</div>'
+      )).join('');
+    }
+
+    function applyIndicator(id, visible) {
+      if (id === 'ema20') ema20Series.applyOptions({ visible: visible });
+      if (id === 'ema50') ema50Series.applyOptions({ visible: visible });
+      if (id === 'vol') volSeries.applyOptions({ visible: visible });
     }
 
     function toggleIndicatorItem(idx) {
       const item = activeIndicators[idx];
       item.visible = !item.visible;
-      if (item.id === 'ema20') {
-        emaSeries.applyOptions({ visible: item.visible });
-      } else if (item.type === 'ai') {
-        toggleAiOverlayVisibility();
-      }
+      applyIndicator(item.id, item.visible);
       renderActiveIndicators();
     }
-
     function removeIndicatorItem(idx) {
       const item = activeIndicators[idx];
-      if (item.id === 'ema20') emaSeries.applyOptions({ visible: false });
-      if (item.type === 'ai') clearAiAnalysis();
+      applyIndicator(item.id, false);
       activeIndicators.splice(idx, 1);
       renderActiveIndicators();
     }
-
     function addTechnicalIndicator() {
-      if (!activeIndicators.some(i => i.id === 'ema20')) {
-        activeIndicators.push({ id: 'ema20', name: 'المتوسط المتحرك EMA 20', visible: true, type: 'indicator' });
-        emaSeries.applyOptions({ visible: true });
-        renderActiveIndicators();
+      const missing = [
+        { id: 'ema20', name: 'المتوسط المتحرك EMA 20' },
+        { id: 'ema50', name: 'المتوسط المتحرك EMA 50' },
+        { id: 'vol', name: 'حجم التداول (Volume)' }
+      ].filter(m => !activeIndicators.some(i => i.id === m.id));
+      if (!missing.length) return;
+      const m = missing[0];
+      activeIndicators.push({ id: m.id, name: m.name, visible: true, type: 'indicator' });
+      applyIndicator(m.id, true);
+      renderActiveIndicators();
+    }
+    function toggleIndicatorsDropdown() { $('indicatorsDropdown').classList.toggle('hidden'); }
+
+    /* ---------------- مختبر التحليل: كل رقم محسوب من الشموع الحقيقية ---------------- */
+    let selectedSchool = 'SMC';
+
+    function toggleAiLab() { $('aiLabPanel').classList.toggle('hidden'); }
+    function selectSchool(school, btn) {
+      selectedSchool = school;
+      document.querySelectorAll('.school-btn').forEach(b => { b.classList.remove('active', 'bg-emerald-500/20', 'border-emerald-500', 'text-emerald-300'); b.classList.add('bg-slate-900', 'border-slate-700', 'text-slate-300'); });
+      if (btn) { btn.classList.add('active', 'bg-emerald-500/20', 'border-emerald-500', 'text-emerald-300'); btn.classList.remove('bg-slate-900', 'border-slate-700', 'text-slate-300'); }
+    }
+
+    function clearAiAnalysis() {
+      state.aiLines.forEach(pl => { try { candleSeries.removePriceLine(pl); } catch (e) {} });
+      state.aiLines = [];
+      $('aiResultDrawer').classList.add('hidden');
+      $('aiObjectsTree').innerHTML = '';
+      $('aiScenariosList').innerHTML = '';
+      $('aiSummaryText').textContent = '';
+    }
+
+    function toggleResultBody() { $('aiResultBody').classList.toggle('hidden'); }
+
+    function runAiAnalysis() {
+      if (!state.ok || !state.candles.length) return;
+      const bars = state.candles;
+      const closes = bars.map(b => b.close);
+      const last = bars[bars.length - 1], prev = bars[bars.length - 2] || last;
+      const e20 = ema(closes, 20), e50 = ema(closes, 50);
+      const lastE20 = e20[e20.length - 1], lastE50 = e50[e50.length - 1];
+      const look = bars.slice(Math.max(0, bars.length - 60));
+      const hi = Math.max.apply(null, look.map(b => b.high));
+      const lo = Math.min.apply(null, look.map(b => b.low));
+      const avgVol = look.reduce((s, b) => s + b.vol, 0) / look.length;
+      const range = hi - lo;
+      const pct = prev.close ? ((last.close - prev.close) / prev.close) * 100 : 0;
+      const trend = lastE20 != null && lastE50 != null ? (lastE20 > lastE50 ? 'صاعد (EMA20 فوق EMA50)' : 'هابط (EMA20 تحت EMA50)') : 'غير محدد (شموع أقل من 50)';
+
+      clearAiAnalysis();
+
+      const summary = state.symbol + ' — إغلاق ' + fmt(last.close) + ' (' + (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%) في جلسة ' + yahooDate(last.t) + '. '
+        + 'الاتجاه على البيانات المحمّلة: ' + trend + '. '
+        + 'EMA 20 = ' + fmt(lastE20) + '، EMA 50 = ' + fmt(lastE50) + '. '
+        + 'أعلى قمة في آخر ' + look.length + ' شمعة: ' + fmt(hi) + '، وأدنى قاع: ' + fmt(lo) + '. '
+        + 'حجم آخر شمعة ' + Math.round(last.vol).toLocaleString('en-US') + ' مقابل متوسط ' + Math.round(avgVol).toLocaleString('en-US') + ' لنفس الفترة.';
+      $('aiSummaryText').textContent = summary;
+
+      const scenarios = [];
+      const fib = [0.236, 0.382, 0.5, 0.618, 0.786];
+      const fibLevels = fib.map(f => ({ f: f, p: +(hi - range * f).toFixed(2) }));
+      const nearestFib = fibLevels.reduce((best, x) => Math.abs(x.p - last.close) < Math.abs(best.p - last.close) ? x : best, fibLevels[0]);
+
+      if (selectedSchool === 'فيبوناتشي') {
+        fibLevels.forEach(x => scenarios.push('فيبوناتشي ' + (x.f * 100).toFixed(1) + '% = ' + fmt(x.p)));
+        scenarios.push('أقرب مستوى لإغلاق النهاردة: ' + (nearestFib.f * 100).toFixed(1) + '% عند ' + fmt(nearestFib.p));
+      } else if (selectedSchool === 'الدعوم والمقاومات' || selectedSchool === 'SMC' || selectedSchool === 'ICT') {
+        scenarios.push('مقاومة (أعلى قمة): ' + fmt(hi));
+        scenarios.push('دعم (أدنى قاع): ' + fmt(lo));
+        scenarios.push('إغلاق فوق ' + fmt(lastE20) + ' يرجّح استمرار القوة، وتحته يرجّح ضعف قصير المدى');
+        if (selectedSchool === 'ICT') scenarios.push('منتصف المدى (50%) عند ' + fmt((hi + lo) / 2) + ' — منطقة توازن');
+        scenarios.push('لو الإغلاق كسر ' + fmt(lo) + ' السيناريو يتلغي');
+      } else {
+        scenarios.push('المدرسة «' + selectedSchool + '» مش محسوبة: النسخة دي مش فيها كود بيتعرّف على أنماط (موجات/هارمونيك/شموع)، ومش هطلع أرقام من غير حساب.');
+      }
+      $('aiScenariosList').innerHTML = scenarios.map(s => '<div class="flex gap-1.5"><span class="text-emerald-400">•</span><span>' + s + '</span></div>').join('');
+
+      const objects = [];
+      objects.push('خط EMA 20 عند ' + fmt(lastE20));
+      objects.push('خط EMA 50 عند ' + fmt(lastE50));
+      state.drawings.forEach((d, i) => {
+        if (d.type === 'hline') objects.push('خط أفقي مرسوم عند ' + fmt(d.price));
+        else objects.push('خط اتجاه من ' + fmt(d.a.price) + ' إلى ' + fmt(d.b.price));
+      });
+      $('aiObjectsTree').innerHTML = objects.map(s => '<div class="flex gap-1.5"><span class="text-sky-400">▸</span><span>' + s + '</span></div>').join('');
+
+      const levels = (selectedSchool === 'فيبوناتشي') ? fibLevels.map(x => x.p) : [hi, lo, lastE20];
+      levels.forEach(p => {
+        if (p == null) return;
+        const pl = candleSeries.createPriceLine({ price: p, color: 'rgba(56,189,248,0.7)', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted, axisLabelVisible: true, title: '' });
+        state.aiLines.push(pl);
+      });
+
+      $('aiScoreBadge').textContent = yahooDate(last.t);
+      $('aiResultTitle').textContent = 'تحليل من البيانات المحمّلة — ' + selectedSchool;
+      $('aiResultDrawer').classList.remove('hidden');
+      $('aiResultBody').classList.remove('hidden');
+    }
+
+    function startManualRangeSelection() {
+      startDraw('trend');
+      $('rangeStatusText').classList.remove('hidden');
+      setTimeout(() => $('rangeStatusText').classList.add('hidden'), 6000);
+    }
+
+    /* ---------------- شريط الأصول العلوي (أسعار حقيقية) ---------------- */
+    let tickerItems = [
+      { s: 'ABUK.CA', symbol: 'ABUK', price: '—', change: '', up: true },
+      { s: 'COMI.CA', symbol: 'COMI', price: '—', change: '', up: true },
+      { s: '^CASE30', symbol: 'EGX30', price: '—', change: '', up: true },
+      { s: 'BTC-USD', symbol: 'BTC/USDT', price: '—', change: '', up: true },
+      { s: 'ETH-USD', symbol: 'ETH/USDT', price: '—', change: '', up: true },
+      { s: 'GC=F', symbol: 'GOLD', price: '—', change: '', up: true },
+      { s: '^NDX', symbol: 'NASDAQ', price: '—', change: '', up: true }
+    ];
+
+    function renderTicker() {
+      const doubled = tickerItems.concat(tickerItems);
+      $('tickerTrack').innerHTML = doubled.map(item => (
+        '<div class="flex items-center gap-1.5 shrink-0">' +
+          '<span class="font-bold text-slate-200">' + item.symbol + '</span>' +
+          '<span class="text-slate-300">' + item.price + '</span>' +
+          '<span class="' + (item.up ? 'text-emerald-400' : 'text-rose-400') + ' font-bold">' + item.change + '</span>' +
+        '</div>'
+      )).join('');
+    }
+
+    async function loadTicker() {
+      for (const it of tickerItems) {
+        await refreshTickerOne(it);
+        await new Promise(r => setTimeout(r, 250));
       }
     }
 
-    window.addEventListener('resize', () => {
-      chart.applyOptions({ width: chartEl.clientWidth });
-    });
-
-    // تشغيل مبدئي
+    /* ---------------- تشغيل ---------------- */
+    sizeChart();
     renderTicker();
-    generateCandles(96420.5);
     renderActiveIndicators();
+    renderMarketOptions();
+    setAiEnabled(false);
+    loadSymbol('ABUK.CA', '1D');
+    setTimeout(loadTicker, 1500);
+
+    /* ---------------- تخصيص شريط الأصول ---------------- */
+    function openTickerModal() { $('tickerModal').classList.remove('hidden'); renderTickerEditList(); }
+    function closeTickerModal() { $('tickerModal').classList.add('hidden'); }
+    function renderTickerEditList() {
+      $('tickerEditList').innerHTML = tickerItems.map((it, idx) => (
+        '<div class="flex items-center justify-between bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg">' +
+          '<div><span class="font-bold text-white">' + it.symbol + '</span><span class="text-slate-400 mr-2">' + it.price + '</span></div>' +
+          '<button onclick="removeTickerItem(' + idx + ')" class="text-rose-400 hover:text-rose-300 font-bold">حذف</button>' +
+        '</div>'
+      )).join('');
+    }
+    function addTickerItem() {
+      const raw = $('newTickerSymbol').value.trim().toUpperCase();
+      if (!raw) return;
+      const sym = /[.\-^=]/.test(raw) ? raw : raw + '.CA';
+      const item = { s: sym, symbol: raw, price: '—', change: '', up: true };
+      tickerItems.push(item);
+      $('newTickerSymbol').value = ''; $('newTickerPrice').value = '';
+      renderTicker(); renderTickerEditList();
+      refreshTickerOne(item);
+    }
+    function removeTickerItem(idx) { tickerItems.splice(idx, 1); renderTicker(); renderTickerEditList(); }
+
+    async function refreshTickerOne(it) {
+      try {
+        const out = await fetchSeries(it.s, '1D');
+        const b = out.bars;
+        if (b.length >= 2) {
+          const l = b[b.length - 1], p = b[b.length - 2];
+          const ch = ((l.close - p.close) / p.close) * 100;
+          it.price = fmt(l.close);
+          it.change = (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%';
+          it.up = ch >= 0;
+          renderTicker();
+        }
+      } catch (e) {}
+    }
+
+    /* ---------------- إظهار/إخفاء رسم التحليل ---------------- */
+    function toggleAiOverlayVisibility() {
+      if (state.aiLines.length) {
+        state.aiLines.forEach(pl => { try { candleSeries.removePriceLine(pl); } catch (e) {} });
+        state.aiLines = [];
+        $('toggleOverlayBtn').textContent = '👁️ إظهار الرسم';
+      } else if (state.ok) {
+        runAiAnalysis();
+        $('toggleOverlayBtn').textContent = '👁️ إخفاء الرسم';
+      }
+    }
+
   </script>
 </body>
 </html>
