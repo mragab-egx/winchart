@@ -30,7 +30,8 @@
     #marketBtnLabel { display: inline-block; max-width: 5.4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #symMenuSearch { min-width: 0; }
     #symMenuList { max-height: 16rem; }
-    #chartContainer { width: 100%; }
+    #chartContainer { width: 100%; position: relative; }
+    .cal-pill:active { transform: translateX(-50%) scale(0.96); }
     /* شاشة كاملة: الشارت ياخد كل الشاشة والهيدر والشريط يختفوا */
     body.fs-chart { overflow: hidden; }
     body.fs-chart .fs-hide { display: none !important; }
@@ -309,6 +310,16 @@
           <button onclick="addTechnicalIndicator()" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-0.5 rounded">+ مؤشر فني</button>
         </div>
         <div id="penIndList" class="space-y-1.5 text-xs"></div>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-bold text-slate-400">أحداث الاقتصاد على الشارت</span>
+          <button id="calMasterBtn" onclick="calToggle()" class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/40">مفعّل</button>
+        </div>
+        <div id="calImpChips" class="grid grid-cols-3 gap-1.5"></div>
+        <div id="calCtryChips" class="grid grid-cols-5 gap-1 mt-1"></div>
+        <div id="calStatus" class="text-[10px] text-slate-500 mt-1">…</div>
       </div>
 
       <div>
@@ -600,7 +611,7 @@
       volSeries.setData(bars.map(b => ({ time: b.t, value: b.vol, color: b.close >= b.open ? 'rgba(16,185,129,0.45)' : 'rgba(239,68,68,0.45)' })));
       chart.timeScale().applyOptions({ timeVisible: !!TF_MAP[state.tf].intra });
       const from = Math.max(0, bars.length - 150);
-      chart.timeScale().setVisibleLogicalRange({ from: from, to: bars.length + 4 });
+      chart.timeScale().setVisibleLogicalRange({ from: from, to: bars.length - 1 + calFutureBars() });
 
       const last = bars[bars.length - 1], prev = bars[bars.length - 2] || last;
       const diff = last.close - prev.close;
@@ -616,6 +627,7 @@
       else setStatus('بيانات Yahoo مباشرة', 'ok');
       setAiEnabled(true);
       restoreDrawings();
+      calAfterRender();
     }
 
     async function loadSymbol(symbol, tf) {
@@ -1100,6 +1112,437 @@
         await new Promise(r => setTimeout(r, 250));
       }
     }
+
+    /* ================= أجندة الاقتصاد على الشارت ================= */
+    const CAL = {
+      hist: [], live: [], events: [], on: true,
+      imp: { '1': true, '0': true, '-1': false },
+      ctry: { US: true, EU: true, GB: true, JP: true, EG: true },
+      layer: null, updatedAt: null, source: '', map: null, card: null
+    };
+    const CAL_ICON = { US: '$', EU: '€', GB: '£', JP: '¥', EG: 'E£' };
+    const CAL_NAME = { US: 'الولايات المتحدة', EU: 'منطقة اليورو', GB: 'بريطانيا', JP: 'اليابان', EG: 'مصر' };
+    const CAL_IMP_AR = { '1': 'عالي', '0': 'متوسط', '-1': 'منخفض' };
+    const CAL_IMP_COLOR = { '1': '#f43f5e', '0': '#38bdf8', '-1': '#64748b' };
+    const CAL_GLOSS = {
+      'Interest Rate': 'الفائدة',
+      'Fed Interest Rate Decision': 'قرار الفيدرالي',
+      'Non Farm Payrolls': 'الوظائف NFP',
+      'Non Farm Payrolls Private': 'الوظائف الخاصة',
+      'ADP Employment Change': 'وظائف ADP',
+      'ADP Employment Change Weekly': 'وظائف ADP',
+      'Initial Jobless Claims': 'إعانات البطالة',
+      'JOLTs Job Openings': 'فرص العمل',
+      'Unemployment Rate': 'البطالة',
+      'Participation Rate': 'معدل المشاركة',
+      'Average Hourly Earnings MoM': 'الأجور بالساعة',
+      'Average Cash Earnings YoY': 'متوسط الأجور',
+      'Inflation Rate YoY': 'التضخم',
+      'Inflation Rate MoM': 'التضخم الشهري',
+      'Inflation Rate YoY Flash': 'التضخم',
+      'Core Inflation Rate YoY': 'التضخم الأساسي',
+      'Core Inflation Rate MoM': 'التضخم الأساسي الشهري',
+      'Core Inflation Rate YoY Flash': 'التضخم الأساسي',
+      'CPI': 'التضخم',
+      'Tokyo Core CPI YoY': 'تضخم طوكيو',
+      'PPI MoM': 'أسعار المنتجين',
+      'Producer Price Index MoM': 'أسعار المنتجين',
+      'Core PCE Price Index MoM': 'PCE الأساسي',
+      'GDP Growth Rate QoQ': 'الناتج المحلي',
+      'GDP Growth Rate YoY': 'الناتج المحلي سنوي',
+      'GDP Growth Rate QoQ Final': 'الناتج المحلي',
+      'Retail Sales MoM': 'مبيعات التجزئة',
+      'Retail Sales YoY': 'مبيعات التجزئة سنوي',
+      'Industrial Production MoM': 'الإنتاج الصناعي',
+      'Manufacturing PMI': 'PMI الصناعي',
+      'Services PMI': 'PMI الخدمي',
+      'Composite PMI': 'PMI المركب',
+      'ISM Manufacturing PMI': 'ISM الصناعي',
+      'ISM Services PMI': 'ISM الخدمي',
+      'S&P Global Manufacturing PMI Flash': 'PMI الصناعي',
+      'S&P Global Services PMI Flash': 'PMI الخدمي',
+      'S&P Global Composite PMI Flash': 'PMI المركب',
+      'S&P Global Construction PMI': 'PMI الإنشاءات',
+      'Balance of Trade': 'الميزان التجاري',
+      'Balance of Trade s.a': 'الميزان التجاري',
+      'Goods Trade Balance': 'الميزان التجاري',
+      'Current Account': 'الحساب الجاري',
+      'Current Account s.a': 'الحساب الجاري',
+      'Exports': 'الصادرات',
+      'Imports': 'الواردات',
+      'EIA Crude Oil Stocks Change': 'مخزون النفط',
+      'API Crude Oil Stock Change': 'مخزون النفط',
+      'EIA Gasoline Stocks Change': 'مخزون البنزين',
+      'Consumer Confidence': 'ثقة المستهلك',
+      'Business Confidence': 'ثقة الأعمال',
+      'Sentix Investor Confidence': 'ثقة المستثمرين',
+      'ZEW Economic Sentiment Index': 'ثقة ZEW',
+      'Ifo Business Climate': 'مناخ الأعمال',
+      'Durable Goods Orders MoM': 'السلع المعمرة',
+      'Housing Starts': 'بدء الإسكان',
+      'Building Permits': 'تصاريح البناء',
+      'Existing Home Sales': 'مبيعات المنازل',
+      'New Home Sales': 'مبيعات المنازل الجديدة',
+      'Pending Home Sales MoM': 'مبيعات المنازل المعلقة',
+      'Factory Orders MoM': 'طلبات المصانع',
+      'Nationwide Housing Prices MoM': 'أسعار المنازل',
+      'Mortgage Approvals': 'موافقات الرهن',
+      'BoE Consumer Credit': 'الائتمان الاستهلاكي',
+      'Money Supply M4': 'المعروض النقدي',
+      'M2 Money Supply YoY': 'المعروض النقدي',
+      'Bank Lending Rate': 'فائدة الإقراض',
+      'Foreign Exchange Reserves': 'الاحتياطي الأجنبي',
+      'Tankan Large Manufacturers Index': 'تانكان الصناعي',
+      'Business Confidence Index': 'ثقة الأعمال',
+      'Foreign Direct Investment': 'الاستثمار الأجنبي'
+    };
+
+    function calPrefsLoad() {
+      try {
+        const p = JSON.parse(localStorage.getItem('wc_cal_pref') || 'null');
+        if (p) {
+          CAL.on = p.on !== false;
+          if (p.imp) Object.assign(CAL.imp, p.imp);
+          if (p.ctry) Object.assign(CAL.ctry, p.ctry);
+        }
+      } catch (e) {}
+    }
+    function calPrefsSave() {
+      try { localStorage.setItem('wc_cal_pref', JSON.stringify({ on: CAL.on, imp: CAL.imp, ctry: CAL.ctry })); } catch (e) {}
+    }
+    function calDayKey(d) { return yahooDate(Math.floor(d.getTime() / 1000)); }
+    function calDayNum(key) { const p = key.split('-'); return Math.floor(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000); }
+
+    function calIndex() {
+      const bars = state.candles;
+      const byDay = {};
+      bars.forEach(b => { byDay[yahooDate(b.t)] = b.t; });
+      CAL.map = {
+        byDay: byDay,
+        first: bars.length ? yahooDate(bars[0].t) : '',
+        last: bars.length ? yahooDate(bars[bars.length - 1].t) : '',
+        lastTs: bars.length ? bars[bars.length - 1].t : 0
+      };
+    }
+
+    /* مكان الحدث على محور الزمن: شمعة موجودة، أو مسافة فاضية بعد آخر شمعة */
+    function calPos(ev) {
+      const mp = CAL.map;
+      if (!mp || !mp.last || !ev._day) return null;
+      if (mp.byDay[ev._day] != null) return { ts: mp.byDay[ev._day], off: 0 };
+      const d = calDayNum(ev._day), l = calDayNum(mp.last), f = calDayNum(mp.first);
+      if (d > l) {
+        const n = d - l;
+        if (state.tf !== '1D' || n > 30) return null;
+        return { ts: null, off: n };
+      }
+      if (d < f) return null;
+      for (let i = 0; i < state.candles.length; i++) {
+        if (yahooDate(state.candles[i].t) > ev._day) return { ts: state.candles[i].t, off: 0 };
+      }
+      return null;
+    }
+
+    function calXFor(pos) {
+      const ts = chart.timeScale();
+      if (pos.off === 0) return ts.timeToCoordinate(pos.ts);
+      const bars = state.candles;
+      if (bars.length < 2) return null;
+      const li = bars.length - 1 + pos.off;
+      if (typeof ts.logicalToCoordinate === 'function') {
+        const x = ts.logicalToCoordinate(li);
+        if (x != null) return x;
+      }
+      const xl = ts.timeToCoordinate(bars[bars.length - 1].t);
+      const xp = ts.timeToCoordinate(bars[bars.length - 2].t);
+      if (xl == null || xp == null) return null;
+      return xl + (xl - xp) * pos.off;
+    }
+
+    function calFutureBars() {
+      if (!CAL.on || state.tf !== '1D' || !CAL.map || !CAL.map.last) return 4;
+      const lastN = calDayNum(CAL.map.last);
+      let best = 4;
+      for (const ev of CAL.events) {
+        if (!CAL.ctry[ev.c] || !CAL.imp[String(ev.i)]) continue;
+        if (!ev._day) continue;
+        const n = calDayNum(ev._day) - lastN;
+        if (n > 0 && n <= 21) { best = Math.max(best, Math.min(14, n + 2)); break; }
+      }
+      return best;
+    }
+
+    function calLabel(ev) {
+      const g = CAL_GLOSS[ev.t];
+      if (g) return g;
+      const t = String(ev.t || '');
+      return t.length > 14 ? t.slice(0, 13) + '…' : t;
+    }
+
+    function calRender() {
+      if (!CAL.layer) return;
+      const host = chartEl;
+      const ts = chart.timeScale();
+      const paneH = Math.max(0, host.clientHeight - ts.height());
+      const paneW = Math.max(0, host.clientWidth - chart.priceScale('right').width());
+      CAL.layer.innerHTML = '';
+      if (!CAL.on || !CAL.events.length || !state.candles.length) return;
+
+      const items = [];
+      for (const ev of CAL.events) {
+        if (!CAL.ctry[ev.c]) continue;
+        if (!CAL.imp[String(ev.i)]) continue;
+        const pos = calPos(ev);
+        if (!pos) continue;
+        const x = calXFor(pos);
+        if (x == null || x < 2 || x > paneW - 2) continue;
+        items.push({ ev: ev, x: x, future: pos.off > 0 });
+      }
+      items.sort((a, b) => (b.ev.i - a.ev.i) || (a.x - b.x));
+
+      const ROWS = 3;
+      const rowRight = [];
+      const axisH = ts.height();
+      const frag = document.createDocumentFragment();
+      for (const it of items) {
+        const color = CAL_IMP_COLOR[String(it.ev.i)] || '#64748b';
+        const line = document.createElement('div');
+        line.style.cssText = 'position:absolute;left:' + it.x.toFixed(1) + 'px;top:0;width:0;height:' + paneH +
+          'px;border-left:1px dashed ' + color + ';opacity:' + (it.future ? '0.75' : '0.45') + ';pointer-events:none;';
+        frag.appendChild(line);
+
+        const label = calLabel(it.ev);
+        const w = Math.min(104, 20 + label.length * 6.6);
+        let row = -1;
+        for (let r = 0; r < ROWS; r++) {
+          if (rowRight[r] == null || it.x - w / 2 > rowRight[r] + 4) { row = r; break; }
+        }
+        if (row < 0) continue;
+        rowRight[row] = it.x + w / 2;
+
+        const pill = document.createElement('button');
+        pill.style.cssText = 'position:absolute;left:' + it.x.toFixed(1) + 'px;bottom:' + (axisH + 6 + row * 22) +
+          'px;transform:translateX(-50%);pointer-events:auto;display:flex;align-items:center;gap:3px;' +
+          'padding:2px 5px;border-radius:5px;font-size:10px;font-weight:700;line-height:1.1;white-space:nowrap;' +
+          'background:#0b1319;color:#e2e8f0;border:1px solid ' + color + (it.future ? ';border-style:dashed' : '') + ';' +
+          'font-family:Cairo,sans-serif;cursor:pointer;max-width:' + w + 'px;overflow:hidden;';
+        pill.innerHTML = '<span style="color:' + color + ';font-weight:800">' + (CAL_ICON[it.ev.c] || '•') + '</span>' +
+          '<span style="overflow:hidden;text-overflow:ellipsis">' + label + '</span>';
+        pill.onclick = (function (ev) { return function (e2) { e2.stopPropagation(); calOpenCard(ev); }; })(it.ev);
+        frag.appendChild(pill);
+      }
+      CAL.layer.appendChild(frag);
+    }
+
+    function calAfterRender() {
+      calIndex();
+      CAL.events.forEach(ev => { ev._day = ev._ms ? calDayKey(new Date(ev._ms)) : null; });
+      calRender();
+      const bars = state.candles;
+      if (bars.length) {
+        const need = calFutureBars();
+        const r = chart.timeScale().getVisibleLogicalRange();
+        const want = bars.length - 1 + need;
+        if (r && r.to < want) chart.timeScale().setVisibleLogicalRange({ from: r.from, to: want });
+      }
+    }
+
+    function calMerge() {
+      const seen = {};
+      const all = [];
+      CAL.hist.concat(CAL.live).forEach(e => {
+        if (!e || !e.d) return;
+        const k = e.d + '|' + e.c + '|' + e.t;
+        if (seen[k]) return;
+        seen[k] = 1;
+        const o = Object.assign({}, e);
+        o._ms = Date.parse(e.d);
+        all.push(o);
+      });
+      all.sort((a, b) => a._ms - b._ms);
+      CAL.events = all;
+      calAfterRender();
+      calStatus();
+    }
+
+    function calStatus() {
+      const el = $('calStatus');
+      if (!el) return;
+      if (!CAL.events.length) { el.textContent = 'مفيش بيانات أجندة متاحة الآن'; return; }
+      const t = CAL.updatedAt ? new Date(CAL.updatedAt) : null;
+      const hh = t ? new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hour12: true }).format(t) : '';
+      el.textContent = (CAL.source === 'live' ? 'مباشر من TradingView' : 'تحديث تلقائي من لقطة GitHub') +
+        (hh ? ' · آخر تحديث ' + hh : '') + ' · ' + CAL.events.length + ' حدث';
+    }
+
+    function calFmtDate(d) {
+      return new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+    }
+    function calFmtTime(d) {
+      return new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hour12: true }).format(d);
+    }
+    function calCountdown(d) {
+      const ms = d.getTime() - Date.now();
+      if (ms <= 0) return '';
+      const mins = Math.round(ms / 60000);
+      const h = Math.floor(mins / 60), dd = Math.floor(h / 24);
+      if (dd >= 1) return 'بعد ' + dd + ' يوم' + (h % 24 ? ' و' + (h % 24) + ' ساعة' : '');
+      if (h >= 1) return 'بعد ' + h + ' ساعة و' + (mins % 60) + ' دقيقة';
+      return 'بعد ' + mins + ' دقيقة';
+    }
+    function calVal(v, u) {
+      if (v == null || v === '') return '—';
+      return String(v) + (u ? ' ' + u : '');
+    }
+
+    function calCardEl() {
+      if (CAL.card) return CAL.card;
+      const wrap = document.createElement('div');
+      wrap.id = 'calCard';
+      wrap.style.cssText = 'position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(2,6,10,0.72)';
+      wrap.innerHTML = '<div id="calCardBox" style="width:100%;max-width:400px;max-height:86vh;overflow-y:auto;background:#0b1319;border:1px solid #1e293b;border-radius:16px;padding:14px;font-family:Cairo,sans-serif;direction:rtl"></div>';
+      wrap.addEventListener('click', e => { if (e.target === wrap) calCloseCard(); });
+      document.body.appendChild(wrap);
+      CAL.card = wrap;
+      return wrap;
+    }
+    function calCloseCard() { if (CAL.card) CAL.card.style.display = 'none'; }
+
+    function calOpenCard(ev) {
+      const wrap = calCardEl();
+      const d = new Date(ev._ms || ev.d);
+      const upcoming = ev.a == null || ev.a === '';
+      const color = CAL_IMP_COLOR[String(ev.i)] || '#64748b';
+      const rows = [
+        ['الاقتصاد', (CAL_ICON[ev.c] || '') + ' ' + (CAL_NAME[ev.c] || ev.c)],
+        ['الأهمية', CAL_IMP_AR[String(ev.i)] || '—'],
+        ['الموعد', calFmtDate(d) + ' — ' + calFmtTime(d) + (upcoming ? ' · ' + calCountdown(d) : '')],
+        ['الفعلي', calVal(ev.a, ev.u)],
+        ['المتوقع', calVal(ev.f, ev.u)],
+        ['السابق', calVal(ev.p, ev.u)]
+      ];
+      if (ev.per) rows.push(['الفترة', ev.per]);
+      if (ev.src) rows.push(['المصدر', ev.src]);
+      const body = rows.map(r =>
+        '<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #131d26">' +
+          '<span style="color:#94a3b8;font-size:11px">' + r[0] + '</span>' +
+          '<span style="color:#e2e8f0;font-size:12px;font-weight:700;text-align:left">' + r[1] + '</span>' +
+        '</div>').join('');
+      const desc = ev.x ? '<div style="margin-top:10px;color:#94a3b8;font-size:11px;line-height:1.6;direction:ltr;text-align:left">' + ev.x + '</div>' : '';
+      const badge = upcoming
+        ? '<span style="background:rgba(56,189,248,0.15);color:#38bdf8;border:1px solid rgba(56,189,248,0.4);border-radius:6px;padding:1px 6px;font-size:10px;font-weight:800">قادم</span>'
+        : '<span style="background:rgba(16,185,129,0.15);color:#10b981;border:1px solid rgba(16,185,129,0.4);border-radius:6px;padding:1px 6px;font-size:10px;font-weight:800">تم إعلانه</span>';
+      $('calCardBox').innerHTML =
+        '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px">' +
+          '<div>' +
+            '<div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">' +
+              '<span style="color:' + color + ';font-weight:800;font-size:16px">' + (CAL_ICON[ev.c] || '•') + '</span>' +
+              badge +
+            '</div>' +
+            '<div style="color:#fff;font-size:15px;font-weight:800;line-height:1.3">' + calLabel(ev) + '</div>' +
+            '<div style="color:#64748b;font-size:11px;direction:ltr;text-align:right">' + (ev.t || '') + '</div>' +
+          '</div>' +
+          '<button onclick="calCloseCard()" style="background:#111a22;border:1px solid #1e293b;color:#94a3b8;border-radius:8px;width:30px;height:30px;font-size:15px;line-height:1;cursor:pointer">✕</button>' +
+        '</div>' + body + desc;
+      wrap.style.display = 'flex';
+    }
+
+    function calChip(id, label, active, onclick) {
+      return '<button onclick="' + onclick + '" style="font-size:11px;font-weight:700;padding:5px 4px;border-radius:8px;font-family:Cairo,sans-serif;cursor:pointer;' +
+        (active ? 'background:rgba(16,185,129,0.18);border:1px solid rgba(16,185,129,0.5);color:#34d399' : 'background:#0f1720;border:1px solid #1e293b;color:#64748b') +
+        '">' + label + '</button>';
+    }
+
+    function calRenderChips() {
+      const impBox = $('calImpChips'), ctryBox = $('calCtryChips'), master = $('calMasterBtn');
+      if (!impBox || !ctryBox) return;
+      impBox.innerHTML = ['1', '0', '-1'].map(k => calChip('i' + k, CAL_IMP_AR[k], CAL.imp[k], "calToggleImp('" + k + "')")).join('');
+      ctryBox.innerHTML = ['US', 'EU', 'GB', 'JP', 'EG'].map(c => calChip('c' + c, CAL_ICON[c] + ' ' + (c === 'US' ? 'أمريكا' : c === 'EU' ? 'أوروبا' : c === 'GB' ? 'بريطانيا' : c === 'JP' ? 'اليابان' : 'مصر'), CAL.ctry[c], "calToggleCtry('" + c + "')")).join('');
+      if (master) {
+        master.textContent = CAL.on ? 'مفعّل' : 'مقفول';
+        master.style.cssText = 'font-size:10px;font-weight:800;padding:2px 8px;border-radius:6px;cursor:pointer;font-family:Cairo,sans-serif;' +
+          (CAL.on ? 'background:rgba(16,185,129,0.18);color:#34d399;border:1px solid rgba(16,185,129,0.5)' : 'background:#111a22;color:#64748b;border:1px solid #1e293b');
+      }
+    }
+
+    function calToggle() { CAL.on = !CAL.on; calPrefsSave(); calRenderChips(); calRender(); }
+    function calToggleImp(k) { CAL.imp[k] = !CAL.imp[k]; calPrefsSave(); calRenderChips(); calRender(); }
+    function calToggleCtry(c) { CAL.ctry[c] = !CAL.ctry[c]; calPrefsSave(); calRenderChips(); calRender(); }
+
+    function calFromTV(x) {
+      const o = { d: x.date, c: x.country, i: x.importance, t: x.title, ind: x.indicator };
+      if (x.actual != null && x.actual !== '') o.a = x.actual;
+      if (x.forecast != null && x.forecast !== '') o.f = x.forecast;
+      if (x.previous != null && x.previous !== '') o.p = x.previous;
+      if (x.unit) o.u = x.unit;
+      if (x.period) o.per = x.period;
+      if (x.source) o.src = x.source;
+      if (x.comment) o.x = String(x.comment).slice(0, 200);
+      return o;
+    }
+
+    async function calTryDirect() {
+      const now = Date.now();
+      const from = new Date(now - 7 * 86400000).toISOString();
+      const to = new Date(now + 21 * 86400000).toISOString();
+      const url = 'https://economic-calendar.tradingview.com/events?from=' + from + '&to=' + to + '&countries=US,EU,GB,JP,EG';
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 3500);
+      try {
+        const r = await fetch(url, { signal: ctl.signal, cache: 'no-store' });
+        clearTimeout(timer);
+        if (!r.ok) return false;
+        const j = await r.json();
+        const arr = (j.result || []).map(calFromTV);
+        if (!arr.length) return false;
+        CAL.live = arr;
+        CAL.source = 'live';
+        CAL.updatedAt = new Date().toISOString();
+        return true;
+      } catch (e) { clearTimeout(timer); return false; }
+    }
+
+    async function calLoadSnapshot() {
+      try {
+        const r = await fetch('data/cal-live.json', { cache: 'no-cache' });
+        if (!r.ok) throw new Error('no snapshot');
+        const j = await r.json();
+        CAL.live = j.events || [];
+        CAL.updatedAt = j.fetched_at || null;
+        CAL.source = 'snapshot';
+        return true;
+      } catch (e) { return false; }
+    }
+
+    async function calLoadHist() {
+      try {
+        const r = await fetch('data/cal-hist.json', { cache: 'no-cache' });
+        if (!r.ok) return;
+        const j = await r.json();
+        CAL.hist = j.events || [];
+      } catch (e) {}
+    }
+
+    async function calRefresh() {
+      const live = await calTryDirect();
+      if (!live) await calLoadSnapshot();
+      calMerge();
+    }
+
+    async function calBoot() {
+      calPrefsLoad();
+      calRenderChips();
+      CAL.layer = document.createElement('div');
+      CAL.layer.id = 'calLayer';
+      CAL.layer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:6;overflow:hidden';
+      chartEl.appendChild(CAL.layer);
+      chart.timeScale().subscribeVisibleLogicalRangeChange(calRender);
+      await calLoadHist();
+      await calRefresh();
+      setInterval(calRefresh, 60000);
+    }
+
+    setTimeout(calBoot, 700);
 
     /* ---------------- تشغيل ---------------- */
     sizeChart();
