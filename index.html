@@ -1386,6 +1386,14 @@
         }
       }
 
+      if (items.length) {
+        const strip = document.createElement('div');
+        strip.style.cssText = 'position:absolute;left:0;right:0;bottom:' + (baseY - 3) + 'px;height:20px;' +
+          'background:rgba(6,12,17,0.94);border-top:1px solid rgba(148,163,184,0.10);' +
+          'border-bottom:1px solid rgba(148,163,184,0.10);pointer-events:none;';
+        frag.appendChild(strip);
+      }
+
       for (const it of items) {
         const g = it.g, top = it.top, n = it.n, color = it.color, label = it.label, w = it.w, cx = it.cx;
 
@@ -1733,4 +1741,4 @@
 
   </script>
 </body>
-      </html>
+        </html>
