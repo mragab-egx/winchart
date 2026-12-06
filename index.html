@@ -331,10 +331,10 @@
 
     const TF_MAP = {
       '15m': { range: '5d',  interval: '15m', agg: 1, intra: true },
-      '1h':  { range: '3mo', interval: '60m', agg: 1, intra: true },
-      '4h':  { range: '1y',  interval: '60m', agg: 4, intra: true },
-      '1D':  { range: '2y',  interval: '1d',  agg: 1, intra: false },
-      '1W':  { range: '5y',  interval: '1wk', agg: 1, intra: false }
+      '1h':  { range: '1mo', interval: '60m', agg: 1, intra: true },
+      '4h':  { range: '6mo', interval: '60m', agg: 4, intra: true },
+      '1D':  { range: '6mo', interval: '1d',  agg: 1, intra: false },
+      '1W':  { range: '2y',  interval: '1wk', agg: 1, intra: false }
     };
 
     const state = {
@@ -431,6 +431,7 @@
             });
             bars = Object.keys(bucket).sort(function (a, b) { return a - b; }).map(function (k) { return bucket[k]; });
           }
+          try { localStorage.setItem('wc_data_' + symbol + '_' + tf, JSON.stringify({ bars: bars, at: Date.now() })); } catch (e) {}
           return { bars: bars, intra: cfg.intra };
         } catch (e) {
           lastErr = e;
@@ -526,7 +527,20 @@
         render();
         syncSymbolUI();
       } catch (e) {
-        showError('تعذر تحميل بيانات ' + symbol + ' من Yahoo — ' + (e && e.message ? e.message : 'خطأ غير معروف') + '. مفيش أي سعر معروض لحد ما التحميل ينجح.');
+        let cached = null;
+        try { cached = JSON.parse(localStorage.getItem('wc_data_' + symbol + '_' + state.tf) || 'null'); } catch (err) { cached = null; }
+        if (cached && cached.bars && cached.bars.length) {
+          state.candles = cached.bars;
+          state.ok = true;
+          render();
+          syncSymbolUI();
+          const lastBar = cached.bars[cached.bars.length - 1];
+          setStatus('بيانات محفوظة من آخر تحميل ناجح', 'err');
+          $('dataError').textContent = 'الاتصال بـ Yahoo فشل دلوقتي — معروض آخر تحميل محفوظ من ' + yahooDateAr(lastBar.t) + '. الأرقام دي حقيقية لكنها مش محدّثة.';
+          $('dataError').classList.remove('hidden');
+        } else {
+          showError('تعذر تحميل بيانات ' + symbol + ' من Yahoo — ' + (e && e.message ? e.message : 'خطأ غير معروف') + '. مفيش أي سعر معروض لحد ما التحميل ينجح.');
+        }
       } finally {
         state.busy = false;
       }
