@@ -1194,7 +1194,24 @@
       'Foreign Exchange Reserves': 'الاحتياطي الأجنبي',
       'Tankan Large Manufacturers Index': 'تانكان الصناعي',
       'Business Confidence Index': 'ثقة الأعمال',
-      'Foreign Direct Investment': 'الاستثمار الأجنبي'
+      'Foreign Direct Investment': 'الاستثمار الأجنبي',
+      'GDP MoM': 'الناتج المحلي الشهري',
+      'GDP Growth Rate QoQ Prel': 'الناتج المحلي',
+      'GDP Growth Rate QoQ Flash': 'الناتج المحلي',
+      'GDP Growth Rate QoQ Adv': 'الناتج المحلي',
+      'GDP Growth Rate QoQ 2nd Est': 'الناتج المحلي',
+      'GDP Growth Rate YoY Flash': 'الناتج المحلي سنوي',
+      'GDP Growth Rate YoY Prel': 'الناتج المحلي سنوي',
+      'Michigan Consumer Sentiment Prel': 'ثقة المستهلك',
+      'Michigan Consumer Sentiment': 'ثقة المستهلك',
+      'Building Permits Prel': 'تصاريح البناء',
+      'Personal Spending MoM': 'الإنفاق الشخصي',
+      'Personal Income MoM': 'الدخل الشخصي',
+      'Deposit Facility Rate': 'فائدة الإيداع',
+      'ECB Interest Rate Decision': 'قرار الفائدة الأوروبي',
+      'BoE Interest Rate Decision': 'قرار الفائدة البريطاني',
+      'BoJ Interest Rate Decision': 'قرار الفائدة الياباني',
+      'CBE Interest Rate Decision': 'قرار الفائدة المصري'
     };
 
     function calPrefsLoad() {
@@ -1267,10 +1284,10 @@
         if (!ev._day) continue;
         const n = calDayNum(ev._day) - lastN;
         if (n <= 0) continue;
-        if (n > 14) break;
+        if (n > 7) break;
         if (!CAL.ctry[ev.c] || !CAL.imp[String(ev.i)]) continue;
         if (!any) any = n;
-        if (ev.i === 1 && !hi) hi = n;
+        if (ev.i === 1 && n > hi) hi = n;
       }
       const base = hi || any;
       return base ? Math.min(10, Math.max(4, base + 2)) : 4;
