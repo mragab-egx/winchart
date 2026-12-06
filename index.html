@@ -1418,14 +1418,17 @@
     function calFmtTime(d) {
       return new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hour12: true }).format(d);
     }
+    function calAr(n) {
+      return String(n).replace(/[0-9]/g, function (c) { return '٠١٢٣٤٥٦٧٨٩'[+c]; });
+    }
     function calCountdown(d) {
       const ms = d.getTime() - Date.now();
       if (ms <= 0) return '';
       const mins = Math.round(ms / 60000);
       const h = Math.floor(mins / 60), dd = Math.floor(h / 24);
-      if (dd >= 1) return 'بعد ' + dd + ' يوم' + (h % 24 ? ' و' + (h % 24) + ' ساعة' : '');
-      if (h >= 1) return 'بعد ' + h + ' ساعة و' + (mins % 60) + ' دقيقة';
-      return 'بعد ' + mins + ' دقيقة';
+      if (dd >= 1) return 'بعد ' + calAr(dd) + ' يوم' + (h % 24 ? ' و' + calAr(h % 24) + ' ساعة' : '');
+      if (h >= 1) return 'بعد ' + calAr(h) + ' ساعة و' + calAr(mins % 60) + ' دقيقة';
+      return 'بعد ' + calAr(mins) + ' دقيقة';
     }
     function calVal(v, u) {
       if (v == null || v === '') return '—';
@@ -1657,4 +1660,4 @@
 
   </script>
 </body>
-</html>
+      </html>
