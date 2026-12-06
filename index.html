@@ -340,7 +340,7 @@
     const state = {
       symbol: 'ABUK.CA', name: 'أبو قير للأسمدة', market: 'egx', tf: '1D',
       candles: [], ok: false, busy: false,
-      drawings: [], drawMode: 'none', pending: null, aiLines: []
+      drawings: [], drawMode: 'none', pending: null, aiLines: [], src: 'yahoo'
     };
 
     function $(id) { return document.getElementById(id); }
@@ -400,6 +400,19 @@
       function (u) { return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u); },
       function (u) { return 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u); }
     ];
+
+    async function fetchLocal(symbol, tf) {
+      const key = (tf === '1D') ? '1d' : (tf === '1W' ? '1wk' : null);
+      if (!key) throw new Error('no snapshot for this timeframe');
+      const name = symbol.replace(/\^/g, '_').replace(/=/g, '_');
+      const res = await fetch('data/' + encodeURIComponent(name) + '.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error('no snapshot file');
+      const j = await res.json();
+      const arr = j && j.series && j.series[key];
+      if (!arr || !arr.length) throw new Error('snapshot empty');
+      const bars = arr.map(function (a) { return { t: a[0], open: a[1], high: a[2], low: a[3], close: a[4], vol: a[5] }; });
+      return { bars: bars, intra: false, src: 'local' };
+    }
 
     async function fetchSeries(symbol, tf) {
       const cfg = TF_MAP[tf] || TF_MAP['1D'];
@@ -501,8 +514,9 @@
       $('priceChange').textContent = (up ? '+' : '') + diff.toFixed(2) + ' (' + (up ? '+' : '') + pct.toFixed(2) + '%)';
       $('priceChange').className = 'text-[11px] font-bold ' + (up ? 'text-emerald-400' : 'text-rose-400');
       $('sessionInfo').textContent = 'آخر جلسة: ' + yahooDateAr(last.t) + (state.tf === '1W' ? ' (أسبوع)' : '');
-      $('dataSourceTag').textContent = 'المصدر: Yahoo Finance';
-      setStatus('بيانات Yahoo مباشرة', 'ok');
+      $('dataSourceTag').textContent = state.src === 'local' ? 'المصدر: لقطة محفوظة من Yahoo' : 'المصدر: Yahoo Finance';
+      if (state.src === 'local') setStatus('لقطة محفوظة — آخر جلسة ' + yahooDate(last.t), 'load');
+      else setStatus('بيانات Yahoo مباشرة', 'ok');
       setAiEnabled(true);
       restoreDrawings();
     }
@@ -518,8 +532,13 @@
       $('sessionInfo').textContent = 'تحميل…';
       setAiEnabled(false);
       try {
-        const out = await fetchSeries(symbol, state.tf);
+        let out = null;
+        if (state.tf === '1D' || state.tf === '1W') {
+          try { out = await fetchLocal(symbol, state.tf); } catch (e) { out = null; }
+        }
+        if (!out) out = await fetchSeries(symbol, state.tf);
         if (!out.bars.length) throw new Error('مفيش شموع لهذا الرمز على الإطار ' + state.tf);
+        state.src = out.src || 'yahoo';
         state.candles = out.bars;
         state.ok = true;
         const known = EGX_SYMBOLS.find(s => s.s === symbol);
