@@ -1489,8 +1489,13 @@
       if (!CAL.events.length) { el.textContent = 'مفيش بيانات أجندة متاحة الآن'; return; }
       const t = CAL.updatedAt ? new Date(CAL.updatedAt) : null;
       const hh = t ? new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hour12: true }).format(t) : '';
+      let age = '';
+      if (t) {
+        const mins = Math.max(0, Math.round((Date.now() - t.getTime()) / 60000));
+        age = ' · قبل ' + calAr(mins) + ' دقيقة' + (mins >= 45 ? ' · البيانات متأخرة' : '');
+      }
       el.textContent = (CAL.source === 'live' ? 'مباشر من TradingView' : 'تحديث تلقائي من لقطة GitHub') +
-        (hh ? ' · آخر تحديث ' + hh : '') + ' · ' + CAL.events.length + ' حدث';
+        (hh ? ' · آخر تحديث ' + hh : '') + age + ' · ' + calAr(CAL.events.length) + ' حدث';
     }
 
     function calFmtDate(d) {
@@ -1661,6 +1666,7 @@
       await calLoadHist();
       await calRefresh();
       setInterval(calRefresh, 60000);
+      setInterval(calStatus, 30000);
     }
 
     setTimeout(calBoot, 700);
