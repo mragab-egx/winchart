@@ -389,36 +389,53 @@
     }
 
     /* ---------------- التحميل من Yahoo ---------------- */
+    const PROXIES = [
+      function (u) { return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u); },
+      function (u) { return 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u); }
+    ];
+
     async function fetchSeries(symbol, tf) {
       const cfg = TF_MAP[tf] || TF_MAP['1D'];
       const url = YF + encodeURIComponent(symbol) + '?range=' + cfg.range + '&interval=' + cfg.interval;
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 25000);
-      let res;
-      try {
-        res = await fetch(PROXY + encodeURIComponent(url), { signal: ctl.signal });
-      } finally { clearTimeout(timer); }
-      if (!res.ok) throw new Error('HTTP ' + res.status + ' من وسيط البيانات');
-      const j = await res.json();
-      const r = j && j.chart && j.chart.result && j.chart.result[0];
-      if (!r || !r.timestamp) throw new Error('Yahoo رجّع رد فاضي');
-      const q = r.indicators.quote[0];
-      let bars = [];
-      for (let i = 0; i < r.timestamp.length; i++) {
-        if (q.open[i] == null || q.close[i] == null) continue;
-        bars.push({ t: r.timestamp[i], open: +q.open[i], high: +q.high[i], low: +q.low[i], close: +q.close[i], vol: q.volume[i] || 0 });
+      let lastErr = null;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const build = PROXIES[attempt % PROXIES.length];
+        const ctl = new AbortController();
+        const timer = setTimeout(function () { ctl.abort(); }, 22000);
+        try {
+          const res = await fetch(build(url), { signal: ctl.signal, cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status + ' من وسيط البيانات');
+          const j = await res.json();
+          const r = j && j.chart && j.chart.result && j.chart.result[0];
+          if (!r || !r.timestamp) throw new Error('Yahoo رجّع رد فاضي');
+          const q = r.indicators.quote[0];
+          let bars = [];
+          for (let i = 0; i < r.timestamp.length; i++) {
+            if (q.open[i] == null || q.close[i] == null) continue;
+            bars.push({ t: r.timestamp[i], open: +q.open[i], high: +q.high[i], low: +q.low[i], close: +q.close[i], vol: q.volume[i] || 0 });
+          }
+          if (cfg.agg > 1 && bars.length) {
+            const bucket = {};
+            bars.forEach(function (b) {
+              const k = Math.floor(b.t / (3600 * cfg.agg)) * 3600 * cfg.agg;
+              const o = bucket[k];
+              if (!o) bucket[k] = { t: k, open: b.open, high: b.high, low: b.low, close: b.close, vol: b.vol };
+              else { o.high = Math.max(o.high, b.high); o.low = Math.min(o.low, b.low); o.close = b.close; o.vol += b.vol; }
+            });
+            bars = Object.keys(bucket).sort(function (a, b) { return a - b; }).map(function (k) { return bucket[k]; });
+          }
+          return { bars: bars, intra: cfg.intra };
+        } catch (e) {
+          lastErr = e;
+        } finally {
+          clearTimeout(timer);
+        }
+        if (attempt < 3) {
+          setStatus('الاتصال بطيء — محاولة ' + (attempt + 2) + ' من 4', 'load');
+          await new Promise(function (r) { setTimeout(r, 700); });
+        }
       }
-      if (cfg.agg > 1 && bars.length) {
-        const bucket = {};
-        bars.forEach(b => {
-          const k = Math.floor(b.t / (3600 * cfg.agg)) * 3600 * cfg.agg;
-          const o = bucket[k];
-          if (!o) bucket[k] = { t: k, open: b.open, high: b.high, low: b.low, close: b.close, vol: b.vol };
-          else { o.high = Math.max(o.high, b.high); o.low = Math.min(o.low, b.low); o.close = b.close; o.vol += b.vol; }
-        });
-        bars = Object.keys(bucket).sort((a, b) => a - b).map(k => bucket[k]);
-      }
-      return { bars: bars, intra: cfg.intra };
+      throw lastErr || new Error('فشل الاتصال بوسيط البيانات');
     }
 
     /* ---------------- العرض ---------------- */
