@@ -1309,93 +1309,77 @@
       CAL.layer.innerHTML = '';
       if (!CAL.on || !CAL.events.length || !state.candles.length) return;
 
-      const items = [];
+      /* نطاق الزمن الظاهر بس */
+      const bars = state.candles;
+      const vr = ts.getVisibleLogicalRange();
+      let lo = -Infinity, hi = Infinity;
+      if (vr) {
+        const i0 = Math.max(0, Math.floor(vr.from));
+        const i1 = Math.min(bars.length - 1, Math.ceil(vr.to));
+        if (bars[i0]) lo = bars[i0].t * 1000 - 7 * 86400000;
+        hi = (bars[i1] ? bars[i1].t : bars[bars.length - 1].t) * 1000 + 40 * 86400000;
+      }
+
+      const days = [];
       for (const ev of CAL.events) {
-        if (!CAL.ctry[ev.c]) continue;
-        if (!CAL.imp[String(ev.i)]) continue;
+        if (!CAL.ctry[ev.c] || !CAL.imp[String(ev.i)]) continue;
+        if (ev._ms < lo || ev._ms > hi) continue;
         const pos = calPos(ev);
         if (!pos) continue;
         const x = calXFor(pos);
-        if (x == null || x < 4 || x > paneW - 4) continue;
-        items.push({ ev: ev, x: x, day: ev._day, future: pos.off > 0 });
-      }
-      items.sort((a, b) => a.x - b.x || b.ev.i - a.ev.i);
-
-      /* يوم واحد = خط واحد، وكل أحداثه فوق بعض */
-      const days = [];
-      for (const it of items) {
+        if (x == null || x < 3 || x > paneW - 3) continue;
         const last = days[days.length - 1];
-        if (last && last.day === it.day) { last.members.push(it); continue; }
-        days.push({ day: it.day, x: it.x, future: it.future, members: [it] });
+        if (last && last.day === ev._day) { last.members.push(ev); continue; }
+        days.push({ day: ev._day, x: x, future: pos.off > 0, members: [ev] });
       }
+      if (!days.length) return;
 
-      const vr = ts.getVisibleLogicalRange();
-      const visBars = vr ? Math.max(1, vr.to - vr.from) : state.candles.length;
-      const spacing = paneW / visBars;
-      const compact = spacing < 20;                  /* مشهد بعيد: علامة واحدة لليوم */
+      /* دمج المتقاربين: علامة واحدة صغيرة لكل تجمع، مستحيل تتصادم */
+      const STEP = 24;
+      const groups = [];
+      for (const d of days) {
+        const g = groups[groups.length - 1];
+        if (g && d.x - g.x < STEP) {
+          g.members = g.members.concat(d.members);
+          if (d.future) g.future = true;
+          continue;
+        }
+        groups.push({ x: d.x, future: d.future, members: d.members.slice() });
+      }
 
       const axisH = ts.height();
       const volH = Math.round(paneH * 0.18);
-      const rowH = 16;
-      const stripBase = axisH + volH + 5;
-      const maxRows = Math.max(4, Math.floor((paneH - volH - 26) / rowH));
-      const rowRight = [];
-      let lastX = -999;
+      const baseY = axisH + volH + 6;
+      const lineOp = groups.length > 14 ? 0.16 : (groups.length > 7 ? 0.24 : 0.34);
       const frag = document.createDocumentFragment();
 
-      const widthOf = function (label) { return Math.min(76, 16 + label.length * 6.2); };
+      for (const g of groups) {
+        const top = g.members.slice().sort((a, b) => b.i - a.i)[0];
+        const color = CAL_IMP_COLOR[String(top.i)] || '#64748b';
+        const n = g.members.length;
 
-      for (const d of days) {
-        if (d.x - lastX < (compact ? 16 : 6)) continue;
-        d.members.sort((a, b) => b.ev.i - a.ev.i);
-
-        const shown = compact ? [d.members[0]] : d.members;
-        const extra = compact ? d.members.length - 1 : 0;
-
-        let base = -1;
-        for (let b0 = 0; b0 + shown.length <= maxRows && base < 0; b0++) {
-          let ok = true;
-          for (let i = 0; i < shown.length; i++) {
-            const w = widthOf(calLabel(shown[i].ev));
-            if (rowRight[b0 + i] != null && d.x - w / 2 <= rowRight[b0 + i] + 3) { ok = false; break; }
-          }
-          if (ok) base = b0;
-        }
-        let shownFinal = shown, extraFinal = extra;
-        if (base < 0) { shownFinal = [d.members[0]]; extraFinal = d.members.length - 1; base = 0; }
-        lastX = d.x;
-
-        const color0 = CAL_IMP_COLOR[String(d.members[0].ev.i)] || '#64748b';
         const line = document.createElement('div');
-        line.style.cssText = 'position:absolute;left:' + d.x.toFixed(1) + 'px;top:0;width:0;height:' + paneH +
-          'px;border-left:1px dashed ' + color0 + ';opacity:' + (d.future ? '0.7' : '0.3') + ';pointer-events:none;';
+        line.style.cssText = 'position:absolute;left:' + g.x.toFixed(1) + 'px;top:0;width:0;height:' + paneH +
+          'px;border-left:1px dashed ' + color + ';opacity:' + (g.future ? Math.max(lineOp, 0.5) : lineOp) + ';pointer-events:none;';
         frag.appendChild(line);
 
-        for (let i = 0; i < shownFinal.length; i++) {
-          const it = shownFinal[i];
-          const row = Math.min(base + i, maxRows);
-          const label = calLabel(it.ev) + (extraFinal && i === 0 ? ' +' + calAr(extraFinal) : '');
-          const w = widthOf(label);
-          rowRight[row] = Math.max(rowRight[row] == null ? -999 : rowRight[row], d.x + w / 2);
-
-          const color = CAL_IMP_COLOR[String(it.ev.i)] || '#64748b';
-          const cx = Math.min(Math.max(d.x, w / 2 + 2), paneW - w / 2 - 2);
-          const pill = document.createElement('button');
-          pill.style.cssText = 'position:absolute;left:' + cx.toFixed(1) + 'px;bottom:' + (stripBase + row * rowH) +
-            'px;transform:translateX(-50%);pointer-events:auto;display:flex;align-items:center;gap:2px;' +
-            'padding:0 3px;height:14px;border-radius:4px;font-size:9px;font-weight:700;line-height:14px;white-space:nowrap;' +
-            'background:#0b1319;color:#e2e8f0;border:1px solid ' + color + (it.future ? ';border-style:dashed' : '') + ';' +
-            'font-family:Cairo,sans-serif;cursor:pointer;max-width:' + w + 'px;overflow:hidden;z-index:2;';
-          pill.innerHTML = '<span style="color:' + color + ';font-weight:800">' + (CAL_ICON[it.ev.c] || '•') + '</span>' +
-            '<span style="overflow:hidden;text-overflow:ellipsis">' + label + '</span>';
-          pill.onclick = (function (day, evs, many) {
-            return function (e2) {
-              e2.stopPropagation();
-              if (many && evs.length > 1) calOpenDay(day, evs); else calOpenCard(evs[0]);
-            };
-          })(d.day, d.members.map(function (m) { return m.ev; }), compact);
-          frag.appendChild(pill);
-        }
+        const label = (CAL_ICON[top.c] || '•') + (n > 1 ? ' ' + calAr(n) : '');
+        const w = n > 1 ? 30 : 18;
+        const cx = Math.min(Math.max(g.x, w / 2 + 2), paneW - w / 2 - 2);
+        const mk = document.createElement('button');
+        mk.style.cssText = 'position:absolute;left:' + cx.toFixed(1) + 'px;bottom:' + baseY +
+          'px;transform:translateX(-50%);pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:2px;' +
+          'padding:0 2px;height:14px;min-width:' + w + 'px;border-radius:4px;font-size:9px;font-weight:800;line-height:14px;' +
+          'background:#0b1319;color:' + color + ';border:1px solid ' + color + (g.future ? ';border-style:dashed' : '') + ';' +
+          'font-family:Cairo,sans-serif;cursor:pointer;z-index:2;white-space:nowrap;';
+        mk.textContent = label;
+        mk.onclick = (function (evs) {
+          return function (e2) {
+            e2.stopPropagation();
+            if (evs.length > 1) calOpenDay(null, evs); else calOpenCard(evs[0]);
+          };
+        })(g.members.slice());
+        frag.appendChild(mk);
       }
       CAL.layer.appendChild(frag);
     }
@@ -1404,9 +1388,14 @@
     function calOpenDay(day, evs) {
       const wrap = calCardEl();
       const d = new Date(evs[0]._ms || evs[0].d);
-      const rows = evs.slice().sort((a, b) => (a._ms || 0) - (b._ms || 0)).map(function (ev, i) {
+      const sortedEvs = evs.slice().sort(function (a, b) { return (a._ms || 0) - (b._ms || 0); });
+      const dayKeys = {};
+      sortedEvs.forEach(function (e) { dayKeys[calDayKey(new Date(e._ms || e.d))] = 1; });
+      const manyDays = Object.keys(dayKeys).length > 1;
+      const rows = sortedEvs.map(function (ev, i) {
         const color = CAL_IMP_COLOR[String(ev.i)] || '#64748b';
-        const t = new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(ev._ms || ev.d));
+        const dt = new Date(ev._ms || ev.d);
+        const t = new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true }).format(dt);
         return '<button data-i="' + i + '" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;' +
           'background:#0f1720;border:1px solid #1e293b;border-radius:8px;padding:7px 8px;margin-bottom:5px;cursor:pointer;font-family:Cairo,sans-serif">' +
           '<span style="display:flex;align-items:center;gap:5px;color:#e2e8f0;font-size:12px;font-weight:700">' +
@@ -1415,7 +1404,7 @@
       }).join('');
       $('calCardBox').innerHTML =
         '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px">' +
-          '<div><div style="color:#fff;font-size:15px;font-weight:800">أحداث ' + calFmtDate(d) + '</div>' +
+          '<div><div style="color:#fff;font-size:15px;font-weight:800">' + (manyDays ? 'أحداث من ' + calFmtDate(new Date(sortedEvs[0]._ms)) + ' إلى ' + calFmtDate(new Date(sortedEvs[sortedEvs.length - 1]._ms)) : 'أحداث ' + calFmtDate(d)) + '</div>' +
           '<div style="color:#64748b;font-size:11px">' + calAr(evs.length) + ' حدث · دوس على أي واحد للتفاصيل</div></div>' +
           '<button onclick="calCloseCard()" style="background:#111a22;border:1px solid #1e293b;color:#94a3b8;border-radius:8px;width:30px;height:30px;font-size:15px;line-height:1;cursor:pointer">✕</button>' +
         '</div>' + rows;
@@ -1715,4 +1704,4 @@
 
   </script>
 </body>
-            </html>
+      </html>
