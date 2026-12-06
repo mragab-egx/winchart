@@ -47,14 +47,12 @@
 
       <!-- اختيار السوق + الأصل + بحث -->
       <div class="flex items-center gap-1.5">
-        <select id="marketSelect" onchange="onMarketChange(this.value)" title="اختار السوق" class="bg-slate-900 border border-slate-700 text-white text-[11px] font-bold rounded-lg px-1.5 py-1 max-w-[7rem] focus:outline-none focus:border-emerald-500">
-          <option value="egx">🇪🇬 مصر EGX</option>
-          <option value="us">🇺🇸 أمريكا</option>
-          <option value="asia">🌏 آسيا</option>
-          <option value="oil">🛢 النفط</option>
-          <option value="crypto">₿ كريبتو</option>
-          <option value="metals">🥇 المعادن</option>
-        </select>
+        <div class="relative">
+          <button id="marketBtn" onclick="toggleMarketMenu()" title="اختار السوق" class="flex items-center gap-1 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white text-[11px] font-bold rounded-lg px-1.5 py-1">
+            <span id="marketBtnLabel">🇪🇬 مصر EGX</span><span class="text-slate-400">▾</span>
+          </button>
+          <div id="marketMenu" class="hidden absolute right-0 mt-1 w-48 glass-panel rounded-lg shadow-2xl z-50 overflow-hidden"></div>
+        </div>
         <div class="relative">
           <select id="symbolSelect" onchange="changeSymbol(this.value)" class="bg-slate-900 border border-slate-700 text-white text-[11px] font-bold rounded-lg px-2 py-1 focus:outline-none focus:border-emerald-500">
             <option value="ABUK.CA">أبو قير للأسمدة (ABUK)</option>
@@ -539,13 +537,36 @@
       else if (list.length) sel.value = list[0].s;
     }
 
+    function renderMarketMenu() {
+      $('marketMenu').innerHTML = MARKETS.map(m =>
+        '<button onclick="onMarketChange(\'' + m.id + '\')" class="w-full text-right px-3 py-2 hover:bg-slate-800 text-xs font-bold ' +
+        (m.id === state.market ? 'text-emerald-400 bg-slate-800/60' : 'text-slate-200') + '">' + m.label + '</button>'
+      ).join('');
+      const cur = MARKETS.find(m => m.id === state.market);
+      $('marketBtnLabel').textContent = cur ? cur.label : '';
+    }
+
+    function toggleMarketMenu() {
+      const m = $('marketMenu');
+      if (m.classList.contains('hidden')) { renderMarketMenu(); m.classList.remove('hidden'); }
+      else m.classList.add('hidden');
+    }
+
     function onMarketChange(mid) {
       state.market = mid;
+      $('marketMenu').classList.add('hidden');
       const list = currentList();
       renderMarketOptions();
+      renderMarketMenu();
       if (!list.length) { showError('مفيش رموز في السوق ده.'); return; }
       loadSymbol(list[0].s, state.tf);
     }
+
+    document.addEventListener('click', function (e) {
+      const m = $('marketMenu');
+      if (!m || m.classList.contains('hidden')) return;
+      if (!m.contains(e.target) && !(e.target.closest && e.target.closest('#marketBtn'))) m.classList.add('hidden');
+    });
 
     function setTimeframe(tf, btn) {
       state.tf = tf;
@@ -854,6 +875,7 @@
     renderTicker();
     renderActiveIndicators();
     renderMarketOptions();
+    renderMarketMenu();
     setAiEnabled(false);
     loadSymbol('ABUK.CA', '1D');
     setTimeout(loadTicker, 1500);
