@@ -1,0 +1,79 @@
+name: data
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '20 13 * * 0-4'
+  push:
+    paths:
+      - '.github/workflows/data.yml'
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch Yahoo
+        run: |
+          cat > /tmp/f.py <<'PY'
+          import json, os, time, urllib.request
+
+          SYMS = ["ABUK.CA","COMI.CA","SKPC.CA","EGAL.CA","ARCC.CA","ISPH.CA","MBSC.CA","CLHO.CA",
+                  "ORHD.CA","MASR.CA","AALR.CA","AMOC.CA","SWDY.CA","ETEL.CA","HRHO.CA","TMGH.CA",
+                  "EAST.CA","MFPC.CA","PHDC.CA","ESRS.CA","SUGR.CA","JUFO.CA","ORAS.CA","CCAP.CA",
+                  "ELSH.CA","SPMD.CA","PHAR.CA","OCDI.CA","ALCN.CA","BCOM.CA","EKHO.CA","ETRS.CA",
+                  "^CASE30","BTC-USD","ETH-USD","SOL-USD","GC=F","SI=F","CL=F","BZ=F","^NDX","^GSPC","^N225","^HSI"]
+
+          RANGES = [("1d", "6mo"), ("1wk", "2y")]
+          UA = {"User-Agent": "Mozilla/5.0"}
+          os.makedirs("data", exist_ok=True)
+
+          def grab(sym, interval, rng):
+              url = ("https://query1.finance.yahoo.com/v8/finance/chart/" + urllib.parse.quote(sym)
+                     + "?range=" + rng + "&interval=" + interval)
+              req = urllib.request.Request(url, headers=UA)
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  j = json.loads(r.read().decode("utf-8"))
+              res = (j.get("chart") or {}).get("result") or []
+              if not res:
+                  return None
+              res = res[0]
+              ts = res.get("timestamp") or []
+              q = res["indicators"]["quote"][0]
+              bars = []
+              for i, t in enumerate(ts):
+                  if q["open"][i] is None or q["close"][i] is None:
+                      continue
+                  bars.append([int(t), round(q["open"][i], 4), round(q["high"][i], 4),
+                               round(q["low"][i], 4), round(q["close"][i], 4), int(q["volume"][i] or 0)])
+              return bars or None
+
+          import urllib.parse
+          ok = 0
+          for sym in SYMS:
+              doc = {"symbol": sym, "fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "series": {}}
+              for interval, rng in RANGES:
+                  try:
+                      bars = grab(sym, interval, rng)
+                  except Exception as e:
+                      print("fail", sym, interval, e)
+                      bars = None
+                  if bars:
+                      doc["series"][interval] = bars
+                  time.sleep(0.4)
+              if doc["series"]:
+                  name = sym.replace("^", "_").replace("=", "_")
+                  with open(os.path.join("data", name + ".json"), "w") as fh:
+                      json.dump(doc, fh, separators=(",", ":"))
+                  ok += 1
+              print("done", sym, list(doc["series"]))
+          print("symbols written:", ok)
+          PY
+          python3 /tmp/f.py
+      - name: Commit
+        run: |
+          git config user.name "egx-bot"
+          git config user.email "egx-bot@users.noreply.github.com"
+          git add data
+          git commit -m "data refresh $(date -u +%F)" || echo "no changes"
+          git push
