@@ -1116,7 +1116,7 @@
     /* ================= أجندة الاقتصاد على الشارت ================= */
     const CAL = {
       hist: [], live: [], events: [], on: true,
-      imp: { '1': true, '0': true, '-1': false },
+      imp: { '1': true, '0': false, '-1': false },
       ctry: { US: true, EU: true, GB: true, JP: true, EG: true },
       layer: null, updatedAt: null, source: '', map: null, card: null
     };
@@ -1361,7 +1361,8 @@
           }
           if (ok) base = b0;
         }
-        if (base < 0) continue;
+        let shownFinal = shown, extraFinal = extra;
+        if (base < 0) { shownFinal = [d.members[0]]; extraFinal = d.members.length - 1; base = 0; }
         lastX = d.x;
 
         const color0 = CAL_IMP_COLOR[String(d.members[0].ev.i)] || '#64748b';
@@ -1370,10 +1371,10 @@
           'px;border-left:1px dashed ' + color0 + ';opacity:' + (d.future ? '0.7' : '0.3') + ';pointer-events:none;';
         frag.appendChild(line);
 
-        for (let i = 0; i < shown.length; i++) {
-          const it = shown[i];
-          const row = base + i;
-          const label = calLabel(it.ev) + (extra && i === 0 ? ' +' + calAr(extra) : '');
+        for (let i = 0; i < shownFinal.length; i++) {
+          const it = shownFinal[i];
+          const row = Math.min(base + i, maxRows);
+          const label = calLabel(it.ev) + (extraFinal && i === 0 ? ' +' + calAr(extraFinal) : '');
           const w = widthOf(label);
           rowRight[row] = Math.max(rowRight[row] == null ? -999 : rowRight[row], d.x + w / 2);
 
@@ -1714,4 +1715,4 @@
 
   </script>
 </body>
-                    </html>
+            </html>
