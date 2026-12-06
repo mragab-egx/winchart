@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WinChart - منصة الرسوم البيانية والتحليل الذكي</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Cairo', sans-serif; box-sizing: border-box; }
+    body { background-color: #090e12; color: #e2e8f0; margin: 0; overflow-x: hidden; }
+    .ticker-wrap { overflow: hidden; white-space: nowrap; background: #0d141a; border-bottom: 1px solid #1e293b; }
+    .ticker-move { display: inline-flex; animation: ticker 28s linear infinite; }
+    .ticker-wrap:hover .ticker-move { animation-play-state: paused; }
+    @keyframes ticker {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(50%); }
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0d141a; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
+    .ai-glow { box-shadow: 0 0 18px rgba(16, 185, 129, 0.25); }
+    .glass-panel { background: rgba(15, 23, 30, 0.92); backdrop-filter: blur(12px); border: 1px solid rgba(51, 65, 85, 0.6); }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+  <!-- 1. الشريط المباشر للأصول في أعلى الشاشة مع زر التخصيص -->
+  <div class="flex items-center bg-[#0d141a] border-b border-slate-800 h-9 px-2 select-none z-40">
+    <button onclick="openTickerModal()" class="flex items-center gap-1 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 rounded px-2 py-0.5 text-xs font-bold shrink-0 ml-2 transition">
+      <span>⚙️</span>
+      <span>تخصيص الشريط</span>
+    </button>
+    <div class="ticker-wrap flex-1 h-full flex items-center" id="tickerContainer">
+      <div class="ticker-move flex items-center gap-6 px-4 text-xs" id="tickerTrack"></div>
+    </div>
+  </div>
+
+  <!-- 2. شريط التنقل الرئيسي باسم WinChart + الإطار الزمني + عداد المؤشرات + مختبر الذكاء الاصطناعي -->
+  <header class="flex flex-wrap items-center justify-between gap-2 bg-[#0f171e] border-b border-slate-800 px-3 py-2 z-30">
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-slate-950 font-extrabold text-lg shadow-md">W</div>
+        <span class="font-extrabold text-lg tracking-wide text-white">Win<span class="text-emerald-400">Chart</span></span>
+      </div>
+
+      <!-- اختيار الأصل -->
+      <div class="relative">
+        <select id="symbolSelect" onchange="changeSymbol(this.value)" class="bg-slate-900 border border-slate-700 text-white text-xs font-bold rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-emerald-500">
+          <option value="BTCUSDT" data-source="Binance" data-price="96420.50">BTC/USDT (Binance)</option>
+          <option value="ETHUSDT" data-source="Binance" data-price="3685.20">ETH/USDT (Binance)</option>
+          <option value="EGX30" data-source="Yahoo Finance" data-price="30845.10">EGX 30 (البورصة المصرية)</option>
+          <option value="ABUK.CA" data-source="Yahoo Finance" data-price="58.40">أبو قير للأسمدة (ABUK)</option>
+          <option value="COMI.CA" data-source="Yahoo Finance" data-price="82.15">التجاري الدولي (COMI)</option>
+          <option value="XAUUSD" data-source="Direct Feed" data-price="2648.80">الذهب الفوري (GOLD)</option>
+          <option value="NDX" data-source="Direct Feed" data-price="21490.00">ناسداك 100 (NASDAQ)</option>
+        </select>
+      </div>
+
+      <!-- الأطر الزمنية -->
+      <div class="hidden sm:flex items-center bg-slate-900 rounded-lg p-0.5 border border-slate-800 text-xs">
+        <button onclick="setTimeframe('15m', this)" class="tf-btn px-2 py-1 rounded text-slate-400 hover:text-white">15د</button>
+        <button onclick="setTimeframe('1h', this)" class="tf-btn px-2 py-1 rounded text-slate-400 hover:text-white">1س</button>
+        <button onclick="setTimeframe('4h', this)" class="tf-btn px-2 py-1 rounded text-slate-400 hover:text-white">4س</button>
+        <button onclick="setTimeframe('1D', this)" class="tf-btn px-2 py-1 rounded bg-emerald-500/20 text-emerald-400 font-bold">يوم</button>
+        <button onclick="setTimeframe('1W', this)" class="tf-btn px-2 py-1 rounded text-slate-400 hover:text-white">أسبوع</button>
+      </div>
+    </div>
+
+    <!-- أدوات التحليل والمؤشرات -->
+    <div class="flex items-center gap-2">
+      <!-- زر فتح مختبر التحليل الذكي -->
+      <button onclick="toggleAiLab()" class="flex items-center gap-1.5 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-xs px-3 py-1.5 rounded-lg ai-glow transition">
+        <span>✨</span>
+        <span>التحليل بالذكاء الاصطناعي</span>
+      </button>
+
+      <!-- قائمة إدارة المؤشرات والتحليلات النشطة مع العداد -->
+      <div class="relative">
+        <button onclick="toggleIndicatorsDropdown()" class="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold px-2.5 py-1.5 rounded-lg transition">
+          <span class="bg-emerald-500 text-slate-950 rounded-full w-4 h-4 flex items-center justify-center text-[10px] font-extrabold" id="activeCountBadge">2</span>
+          <span>المؤشرات والتحليلات</span>
+          <span class="text-slate-400">▾</span>
+        </button>
+
+        <div id="indicatorsDropdown" class="hidden absolute left-0 mt-2 w-72 glass-panel rounded-xl shadow-2xl p-3 z-50">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-2">
+            <span class="text-xs font-bold text-emerald-400">العناصر النشطة على الشارت</span>
+            <button onclick="addTechnicalIndicator()" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-0.5 rounded">+ مؤشر فني</button>
+          </div>
+          <div id="activeItemsList" class="space-y-2 max-h-60 overflow-y-auto text-xs"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 3. لوحة مختبر التحليل بالذكاء الاصطناعي (8 مدارس + تحديد النطاق يدوياً) -->
+  <div id="aiLabPanel" class="hidden bg-[#111b24] border-b border-emerald-500/30 px-4 py-3 z-20 transition-all">
+    <div class="max-w-6xl mx-auto">
+      <div class="flex items-center justify-between mb-2">
+        <div class="flex items-center gap-2">
+          <span class="text-emerald-400 font-bold text-sm">🧠 مختبر التحليل الذكي (8 مدارس تحليلية متقدمة)</span>
+          <span id="dataSourceTag" class="text-[11px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded">المصدر: Binance</span>
+        </div>
+        <button onclick="toggleAiLab()" class="text-slate-400 hover:text-white text-sm">✕</button>
+      </div>
+
+      <!-- المدارس التحليلية الثمانية -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5 mb-3" id="schoolButtons">
+        <button onclick="selectSchool('SMC', this)" class="school-btn active bg-emerald-500/20 border border-emerald-500 text-emerald-300 text-xs font-bold py-1.5 px-2 rounded-lg">SMC</button>
+        <button onclick="selectSchool('ICT', this)" class="school-btn bg-slate-900 border border-slate-700 text-slate-300 hover:border-emerald-500/50 text-xs font-bold py-1.5 px-2 rounded-lg">ICT</button>
+        <button onclick="selectSchool('الدعوم والمقاومات', this)" class="school-btn bg-slate-900 border border-slate-700 text-slate-300 hover:border-emerald-500/50 text-xs font-bold py-1.5 px-2 rounded-lg">الدعوم والمقاومات</button>
+        <button onclick="selectSchool('فيبوناتشي', this)" class="school-btn bg-slate-900 border border-slate-700 text-slate-300 hover:border-emerald-500/50 text-xs font-bold py-1.5 px-2 rounded-lg">فيبوناتشي</button>
+        <button onclick="selectSchool('موجات إليوت', this)" class="school-btn bg-slate-900 border border-slate-700 text-slate-300 hover:border-emerald-500/50 text-xs font-bold py-1.5 px-2 rounded-lg">موجات إليوت</button>
+        <button onclick="selectSchool('أنماط الهارمونيك', this)" class="school-btn bg-slate-900 border border-slate-700 text-slate-300 hover:border-emerald-500/50 text-xs font-bold py-1.5 px-2 rounded-lg">الهارمونيك</button>
+        <button onclick="selectSchool('منهج ويكوف', this)" class="school-btn bg-slate-900 border border-slate-700 text-slate-300 hover:border-emerald-500/50 text-xs font-bold py-1.5 px-2 rounded-lg">منهج ويكوف</button>
+        <button onclick="selectSchool('نماذج الشموع', this)" class="school-btn bg-slate-900 border border-slate-700 text-slate-300 hover:border-emerald-500/50 text-xs font-bold py-1.5 px-2 rounded-lg">نماذج الشموع</button>
+      </div>
+
+      <!-- أزرار التنفيذ: تحليل كامل الشاشة أو تحديد النطاق يدوياً -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="runAiAnalysis('full')" class="flex-1 sm:flex-none bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-4 py-2 rounded-lg transition">
+          ⚡ تحليل ما على الشاشة بالكامل
+        </button>
+        <button onclick="startManualRangeSelection()" id="rangeBtn" class="flex-1 sm:flex-none bg-slate-800 hover:bg-slate-700 border border-emerald-500/40 text-emerald-300 font-bold text-xs px-4 py-2 rounded-lg transition">
+          🎯 تحديد البداية والنهاية يدوياً (Scan)
+        </button>
+        <span id="rangeStatusText" class="text-xs text-amber-400 hidden">اضغط على شمعة البداية ثم شمعة النهاية على الشارت...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. منطقة الرسم البياني الرئيسية + الخط الزمني للأحداث الاقتصادية -->
+  <main class="relative flex-1 flex flex-col bg-[#090e12]">
+    <div id="chartContainer" class="w-full h-[460px] sm:h-[520px] relative"></div>
+
+    <!-- شريط الأحداث الاقتصادية التفاعلي أسفل الشارت -->
+    <div class="bg-[#0d141a] border-t border-slate-800 px-3 py-1.5 flex items-center justify-between text-[11px] overflow-x-auto gap-4">
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="text-amber-400 font-bold">📅 تقويم الأحداث على الخط الزمني:</span>
+      </div>
+      <div class="flex items-center gap-3 shrink-0">
+        <span class="bg-rose-500/15 text-rose-400 border border-rose-500/30 px-2 py-0.5 rounded-full">🔴 NFP الوظائف الأمريكية (تأثير مرتفع)</span>
+        <span class="bg-amber-500/15 text-amber-400 border border-amber-500/30 px-2 py-0.5 rounded-full">🟠 قرار الفائدة الفيدرالية (FOMC)</span>
+        <span class="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full">🟢 مؤشر التضخم CPI</span>
+      </div>
+    </div>
+
+    <!-- 5. لوحة نتائج التحليل الذكي السفلية القابلة للطي -->
+    <section id="aiResultDrawer" class="hidden glass-panel border-t-2 border-emerald-500/60 mx-2 my-2 rounded-xl shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between bg-slate-900/90 px-4 py-2.5 cursor-pointer" onclick="toggleResultBody()">
+        <div class="flex items-center gap-2.5">
+          <span class="bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-extrabold text-xs px-2 py-0.5 rounded" id="aiScoreBadge">8.8 / 10</span>
+          <span class="font-bold text-xs sm:text-sm text-white" id="aiResultTitle">تحليل AI - مدرسة SMC</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="event.stopPropagation(); toggleAiOverlayVisibility()" id="toggleOverlayBtn" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 rounded">👁️ إخفاء الرسم</button>
+          <span id="drawerChevron" class="text-slate-400 text-xs">▼</span>
+        </div>
+      </div>
+
+      <div id="aiResultBody" class="p-4 space-y-3 text-xs">
+        <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-3">
+          <div class="text-emerald-400 font-bold mb-1">📋 خلاصة التقييم الفني:</div>
+          <p id="aiSummaryText" class="text-slate-300 leading-relaxed"></p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <!-- السيناريوهات -->
+          <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-3 space-y-1.5">
+            <div class="text-amber-400 font-bold mb-1">🎯 السيناريوهات المحتملة:</div>
+            <div id="aiScenariosList" class="space-y-1 text-slate-300"></div>
+          </div>
+
+          <!-- شجرة الكائنات المرسومة -->
+          <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-3">
+            <div class="text-sky-400 font-bold mb-1.5">🧩 الكائنات المرسومة على الشارت:</div>
+            <div id="aiObjectsTree" class="space-y-1.5 max-h-36 overflow-y-auto"></div>
+          </div>
+        </div>
+
+        <!-- أزرار التحكم بالتحليل -->
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+          <button onclick="runAiAnalysis('full')" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-3.5 py-1.5 rounded-lg transition">🔄 تحليل جديد</button>
+          <button onclick="clearAiAnalysis()" class="bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 border border-rose-500/40 font-bold px-3.5 py-1.5 rounded-lg transition">🗑️ محو التحليل</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 6. قسم الأخبار العالمية الهامة أسفل الشاشة -->
+  <section class="bg-[#0c1218] border-t border-slate-800 px-4 py-4">
+    <div class="max-w-6xl mx-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-extrabold text-white flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+          <span>الأخبار العالمية الهامة وتحديثات الأسواق</span>
+        </h2>
+        <span class="text-[11px] text-slate-400">تحديث مباشر</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs" id="globalNewsGrid">
+        <article class="bg-[#111922] border border-slate-800 hover:border-emerald-500/40 rounded-xl p-3 transition">
+          <div class="flex items-center justify-between text-[11px] text-emerald-400 mb-1">
+            <span>الأسواق العالمية • منذ 14 دقيقة</span>
+            <span class="bg-emerald-500/10 px-1.5 py-0.5 rounded">مؤثر</span>
+          </div>
+          <h3 class="font-bold text-slate-100 mb-1">ترقب الأسواق لبيانات التضخم الأمريكية وتأثيرها على الذهب والدولار</h3>
+          <p class="text-slate-400 text-[11px] leading-relaxed">تتحرك أسعار الذهب فوق مستويات الدعم الرئيسية مع ترقب المستثمرين لتوجهات الفيدرالي القادمة.</p>
+        </article>
+        <article class="bg-[#111922] border border-slate-800 hover:border-emerald-500/40 rounded-xl p-3 transition">
+          <div class="flex items-center justify-between text-[11px] text-sky-400 mb-1">
+            <span>البورصة المصرية EGX • منذ 32 دقيقة</span>
+            <span class="bg-sky-500/10 px-1.5 py-0.5 rounded">متابعة</span>
+          </div>
+          <h3 class="font-bold text-slate-100 mb-1">سيولة مؤسسية قوية تدعم أسهم البتروكيماويات والأسمدة في مؤشر EGX30</h3>
+          <p class="text-slate-400 text-[11px] leading-relaxed">أداء إيجابي لأسهم أبو قير للأسمدة وسيدي كرير وسط ارتداد فني من مناطق الطلب الأسبوعية.</p>
+        </article>
+        <article class="bg-[#111922] border border-slate-800 hover:border-emerald-500/40 rounded-xl p-3 transition">
+          <div class="flex items-center justify-between text-[11px] text-amber-400 mb-1">
+            <span>العملات الرقمية • منذ 48 دقيقة</span>
+            <span class="bg-amber-500/10 px-1.5 py-0.5 rounded">زخم مرتفع</span>
+          </div>
+          <h3 class="font-bold text-slate-100 mb-1">البيتكوين يحافظ على تداوله أعلى مناطق السيولة الشرائية على إطار 4 ساعات</h3>
+          <p class="text-slate-400 text-[11px] leading-relaxed">استمرار التدفقات المؤسسية يعزز فرص استهداف قمم سيولة جديدة مع ثبات الدعم.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- نافذة تخصيص شريط الأصول العلوي -->
+  <div id="tickerModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+    <div class="bg-[#111922] border border-slate-700 rounded-2xl w-full max-w-md p-4 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <h3 class="font-extrabold text-sm text-white">⚙️ تخصيص شريط الأصول العلوي</h3>
+        <button onclick="closeTickerModal()" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <div class="flex gap-2">
+        <input type="text" id="newTickerSymbol" placeholder="الرمز (مثال: SOL/USDT أو ABUK)" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+        <input type="text" id="newTickerPrice" placeholder="السعر" class="w-24 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+        <button onclick="addTickerItem()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs px-3 py-1.5 rounded-lg">إضافة</button>
+      </div>
+      <div id="tickerEditList" class="space-y-1.5 max-h-56 overflow-y-auto text-xs"></div>
+    </div>
+  </div>
+
+  <script>
+    // بيانات شريط الأصول العلوي القابل للتعديل
+    let tickerItems = [
+      { symbol: 'BTC/USDT', price: '96,420.50', change: '+2.84%', up: true },
+      { symbol: 'ETH/USDT', price: '3,685.20', change: '+1.92%', up: true },
+      { symbol: 'GOLD', price: '2,648.80', change: '+0.65%', up: true },
+      { symbol: 'EGX30', price: '30,845.10', change: '+1.15%', up: true },
+      { symbol: 'ABUK.CA', price: '58.40', change: '-0.42%', up: false },
+      { symbol: 'COMI.CA', price: '82.15', change: '+1.30%', up: true },
+      { symbol: 'NASDAQ', price: '21,490.00', change: '+0.94%', up: true }
+    ];
+
+    function renderTicker() {
+      const track = document.getElementById('tickerTrack');
+      const doubled = [...tickerItems, ...tickerItems];
+      track.innerHTML = doubled.map(item => `
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span class="font-bold text-slate-200">${item.symbol}</span>
+          <span class="text-slate-300">${item.price}</span>
+          <span class="${item.up ? 'text-emerald-400' : 'text-rose-400'} font-bold">${item.change}</span>
+        </div>
+      `).join('');
+    }
+
+    function openTickerModal() {
+      document.getElementById('tickerModal').classList.remove('hidden');
+      renderTickerEditList();
+    }
+    function closeTickerModal() {
+      document.getElementById('tickerModal').classList.add('hidden');
+    }
+    function renderTickerEditList() {
+      const list = document.getElementById('tickerEditList');
+      list.innerHTML = tickerItems.map((item, idx) => `
+        <div class="flex items-center justify-between bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg">
+          <div>
+            <span class="font-bold text-white">${item.symbol}</span>
+            <span class="text-slate-400 mr-2">${item.price}</span>
+          </div>
+          <button onclick="removeTickerItem(${idx})" class="text-rose-400 hover:text-rose-300 font-bold">حذف</button>
+        </div>
+      `).join('');
+    }
+    function addTickerItem() {
+      const sym = document.getElementById('newTickerSymbol').value.trim().toUpperCase();
+      const prc = document.getElementById('newTickerPrice').value.trim() || '100.00';
+      if (!sym) return;
+      tickerItems.push({ symbol: sym, price: prc, change: '+0.50%', up: true });
+      document.getElementById('newTickerSymbol').value = '';
+      document.getElementById('newTickerPrice').value = '';
+      renderTicker();
+      renderTickerEditList();
+    }
+    function removeTickerItem(idx) {
+      tickerItems.splice(idx, 1);
+      renderTicker();
+      renderTickerEditList();
+    }
+
+    // إعداد الشارت التفاعلي
+    const chartEl = document.getElementById('chartContainer');
+    const chart = LightweightCharts.createChart(chartEl, {
+      layout: { background: { color: '#090e12' }, textColor: '#94a3b8' },
+      grid: { vertLines: { color: '#131d26' }, horzLines: { color: '#131d26' } },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+      rightPriceScale: { borderColor: '#1e293b' },
+      timeScale: { borderColor: '#1e293b', timeVisible: true }
+    });
+
+    const candleSeries = chart.addCandlestickSeries({
+      upColor: '#10b981', downColor: '#ef4444',
+      borderVisible: false, wickUpColor: '#10b981', wickDownColor: '#ef4444'
+    });
+
+    const emaSeries = chart.addLineSeries({ color: '#38bdf8', lineWidth: 2, title: 'EMA 20' });
+
+    let candlesData = [];
+    let aiPriceLines = [];
+    let aiVisible = true;
+    let selectedSchool = 'SMC';
+    let manualRangeMode = false;
+    let rangePoints = [];
+
+    // إدارة العناصر النشطة في القائمة المنسدلة
+    let activeIndicators = [
+      { id: 'ema20', name: 'المتوسط المتحرك EMA 20', visible: true, type: 'indicator' }
+    ];
+
+    function generateCandles(basePrice = 96420.5) {
+      const data = [];
+      const emaData = [];
+      let price = basePrice * 0.92;
+      let time = Math.floor(Date.now() / 1000) - 90 * 86400;
+      for (let i = 0; i < 90; i++) {
+        const change = (Math.random() - 0.47) * (basePrice * 0.022);
+        const open = price;
+        const close = price + change;
+        const high = Math.max(open, close) + Math.random() * (basePrice * 0.01);
+        const low = Math.min(open, close) - Math.random() * (basePrice * 0.01);
+        data.push({ time, open: +open.toFixed(2), high: +high.toFixed(2), low: +low.toFixed(2), close: +close.toFixed(2) });
+        emaData.push({ time, value: +((open + close) / 2).toFixed(2) });
+        price = close;
+        time += 86400;
+      }
+      candlesData = data;
+      candleSeries.setData(data);
+      emaSeries.setData(emaData);
+      chart.timeScale().fitContent();
+    }
+
+    function changeSymbol(val) {
+      const select = document.getElementById('symbolSelect');
+      const opt = select.options[select.selectedIndex];
+      const basePrice = parseFloat(opt.getAttribute('data-price'));
+      const src = opt.getAttribute('data-source');
+      document.getElementById('dataSourceTag').textContent = `المصدر: ${src}`;
+      clearAiAnalysis();
+      generateCandles(basePrice);
+    }
+
+    function setTimeframe(tf, btn) {
+      document.querySelectorAll('.tf-btn').forEach(b => {
+        b.className = 'tf-btn px-2 py-1 rounded text-slate-400 hover:text-white';
+      });
+      btn.className = 'tf-btn px-2 py-1 rounded bg-emerald-500/20 text-emerald-400 font-bold';
+      const select = document.getElementById('symbolSelect');
+      const basePrice = parseFloat(select.options[select.selectedIndex].getAttribute('data-price'));
+      generateCandles(basePrice);
+    }
+
+    function toggleAiLab() {
+      document.getElementById('aiLabPanel').classList.toggle('hidden');
+    }
+
+    function selectSchool(school, btn) {
+      selectedSchool = school;
+      document.querySelectorAll('.school-btn').forEach(b => {
+        b.className = 'school-btn bg-slate-900 border border-slate-700 text-slate-300 hover:border-emerald-500/50 text-xs font-bold py-1.5 px-2 rounded-lg';
+      });
+      btn.className = 'school-btn active bg-emerald-500/20 border border-emerald-500 text-emerald-300 text-xs font-bold py-1.5 px-2 rounded-lg';
+    }
+
+    function startManualRangeSelection() {
+      manualRangeMode = true;
+      rangePoints = [];
+      const status = document.getElementById('rangeStatusText');
+      status.classList.remove('hidden');
+      status.textContent = '🎯 اضغط على شمعة البداية ثم شمعة النهاية على الشارت...';
+    }
+
+    chart.subscribeClick(param => {
+      if (!manualRangeMode || !param.time) return;
+      rangePoints.push(param.time);
+      const status = document.getElementById('rangeStatusText');
+      if (rangePoints.length === 1) {
+        status.textContent = '✅ تم تحديد البداية. الآن اضغط على شمعة النهاية...';
+      } else if (rangePoints.length === 2) {
+        manualRangeMode = false;
+        status.textContent = '🚀 تم تحديد النطاق بنجاح! جاري التحليل...';
+        setTimeout(() => {
+          status.classList.add('hidden');
+          runAiAnalysis('range');
+        }, 400);
+      }
+    });
+
+    function runAiAnalysis(mode) {
+      clearAiLinesOnly();
+      const slice = mode === 'range' ? candlesData.slice(-35) : candlesData.slice(-60);
+      const highs = slice.map(c => c.high);
+      const lows = slice.map(c => c.low);
+      const maxH = Math.max(...highs);
+      const minL = Math.min(...lows);
+      const eq = +((maxH + minL) / 2).toFixed(2);
+      const ote = +(minL + (maxH - minL) * 0.382).toFixed(2);
+      const fvg = +(minL + (maxH - minL) * 0.618).toFixed(2);
+
+      const levels = [
+        { label: `سيولة الشراء BSL (${selectedSchool})`, price: maxH, color: '#38bdf8' },
+        { label: `منطقة الفجوة السعرية FVG`, price: fvg, color: '#a855f7' },
+        { label: `خط التوازن EQ 50%`, price: eq, color: '#eab308' },
+        { label: `منطقة الدخول المثالية OTE`, price: ote, color: '#10b981' },
+        { label: `سيولة البيع SSL / الدعم`, price: minL, color: '#f43f5e' }
+      ];
+
+      aiPriceLines = levels.map(lvl => ({
+        ...lvl,
+        visible: true,
+        lineObj: candleSeries.createPriceLine({
+          price: lvl.price,
+          color: lvl.color,
+          lineWidth: 2,
+          lineStyle: LightweightCharts.LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: lvl.label
+        })
+      }));
+
+      aiVisible = true;
+      document.getElementById('toggleOverlayBtn').textContent = '👁️ إخفاء الرسم';
+
+      // تحديث لوحة النتائج السفلية
+      document.getElementById('aiResultDrawer').classList.remove('hidden');
+      document.getElementById('aiResultTitle').textContent = `تحليل AI - مدرسة ${selectedSchool} (${mode === 'range' ? 'نطاق مخصص' : 'كامل الشاشة'})`;
+      document.getElementById('aiSummaryText').textContent =
+        `توافق فني قوي وفق مدرسة (${selectedSchool}) بين القاع ${minL} والقمة ${maxH}. السعر يحترم منطقة التوازن ${eq} مع وجود منطقة طلب مثالية عند ${ote} تدعم استمرار الزخم نحو سيولة الشراء ${maxH}.`;
+
+      document.getElementById('aiScenariosList').innerHTML = `
+        <div>• <strong class="text-emerald-400">السيناريو الإيجابي (SC1):</strong> الثبات أعلى ${ote} يدفع السعر لاختبار القمة ${maxH}.</div>
+        <div>• <strong class="text-rose-400">السيناريو البديل (SC2):</strong> كسر مستوى الدعم ${minL} بإغلاق واضح يلغي النظرة الشرائية.</div>
+      `;
+
+      renderObjectsTree();
+      syncAiToIndicatorsMenu();
+    }
+
+    function renderObjectsTree() {
+      const tree = document.getElementById('aiObjectsTree');
+      tree.innerHTML = aiPriceLines.map((item, idx) => `
+        <div class="flex items-center justify-between bg-slate-950/60 px-2.5 py-1 rounded border border-slate-800">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" ${item.visible ? 'checked' : ''} onchange="toggleSingleAiLine(${idx})" class="accent-emerald-500">
+            <span style="color:${item.color}" class="font-bold">${item.label}</span>
+          </label>
+          <span class="text-slate-300 font-mono">${item.price}</span>
+        </div>
+      `).join('');
+    }
+
+    function toggleSingleAiLine(idx) {
+      const item = aiPriceLines[idx];
+      item.visible = !item.visible;
+      if (item.visible) {
+        item.lineObj = candleSeries.createPriceLine({
+          price: item.price, color: item.color, lineWidth: 2,
+          lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: item.label
+        });
+      } else if (item.lineObj) {
+        candleSeries.removePriceLine(item.lineObj);
+        item.lineObj = null;
+      }
+    }
+
+    function toggleAiOverlayVisibility() {
+      aiVisible = !aiVisible;
+      aiPriceLines.forEach((item, idx) => {
+        if (item.visible !== aiVisible) toggleSingleAiLine(idx);
+      });
+      renderObjectsTree();
+      document.getElementById('toggleOverlayBtn').textContent = aiVisible ? '👁️ إخفاء الرسم' : '👁️ إظهار الرسم';
+    }
+
+    function clearAiLinesOnly() {
+      aiPriceLines.forEach(item => {
+        if (item.lineObj) candleSeries.removePriceLine(item.lineObj);
+      });
+      aiPriceLines = [];
+    }
+
+    function clearAiAnalysis() {
+      clearAiLinesOnly();
+      document.getElementById('aiResultDrawer').classList.add('hidden');
+      activeIndicators = activeIndicators.filter(i => i.type !== 'ai');
+      renderActiveIndicators();
+    }
+
+    function toggleResultBody() {
+      const body = document.getElementById('aiResultBody');
+      const chev = document.getElementById('drawerChevron');
+      body.classList.toggle('hidden');
+      chev.textContent = body.classList.contains('hidden') ? '▲' : '▼';
+    }
+
+    function syncAiToIndicatorsMenu() {
+      activeIndicators = activeIndicators.filter(i => i.type !== 'ai');
+      activeIndicators.push({ id: 'ai_layer', name: `تحليل AI (${selectedSchool})`, visible: true, type: 'ai' });
+      renderActiveIndicators();
+    }
+
+    function toggleIndicatorsDropdown() {
+      document.getElementById('indicatorsDropdown').classList.toggle('hidden');
+    }
+
+    function renderActiveIndicators() {
+      document.getElementById('activeCountBadge').textContent = activeIndicators.length;
+      const list = document.getElementById('activeItemsList');
+      list.innerHTML = activeIndicators.map((ind, idx) => `
+        <div class="flex items-center justify-between bg-slate-900 border border-slate-800 px-2.5 py-1.5 rounded-lg">
+          <span class="font-bold ${ind.visible ? 'text-slate-200' : 'text-slate-500 line-through'}">${ind.name}</span>
+          <div class="flex items-center gap-1.5">
+            <button onclick="toggleIndicatorItem(${idx})" class="text-slate-300 hover:text-emerald-400" title="إظهار/إخفاء">${ind.visible ? '👁️' : '🙈'}</button>
+            <button onclick="removeIndicatorItem(${idx})" class="text-rose-400 hover:text-rose-300" title="حذف">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function toggleIndicatorItem(idx) {
+      const item = activeIndicators[idx];
+      item.visible = !item.visible;
+      if (item.id === 'ema20') {
+        emaSeries.applyOptions({ visible: item.visible });
+      } else if (item.type === 'ai') {
+        toggleAiOverlayVisibility();
+      }
+      renderActiveIndicators();
+    }
+
+    function removeIndicatorItem(idx) {
+      const item = activeIndicators[idx];
+      if (item.id === 'ema20') emaSeries.applyOptions({ visible: false });
+      if (item.type === 'ai') clearAiAnalysis();
+      activeIndicators.splice(idx, 1);
+      renderActiveIndicators();
+    }
+
+    function addTechnicalIndicator() {
+      if (!activeIndicators.some(i => i.id === 'ema20')) {
+        activeIndicators.push({ id: 'ema20', name: 'المتوسط المتحرك EMA 20', visible: true, type: 'indicator' });
+        emaSeries.applyOptions({ visible: true });
+        renderActiveIndicators();
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      chart.applyOptions({ width: chartEl.clientWidth });
+    });
+
+    // تشغيل مبدئي
+    renderTicker();
+    generateCandles(96420.5);
+    renderActiveIndicators();
+  </script>
+</body>
+</html>
