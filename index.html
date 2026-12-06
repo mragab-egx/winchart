@@ -675,7 +675,12 @@
         '<button onclick="pickSymbol(\'' + h.s + '\')" class="w-full text-right px-2.5 py-1.5 hover:bg-slate-800 text-xs flex items-center justify-between gap-2 ' + (h.s === state.symbol ? 'bg-slate-800/70' : '') + '">' +
         '<span class="font-bold text-white shrink-0">' + h.s.replace('.CA', '') + '</span>' +
         '<span class="text-slate-400 truncate">' + (arName(h.s) || h.n || '') + '</span></button>').join('');
-      if (q && q.length >= 2 && !hits.some(h => h.s.toUpperCase() === q)) {
+      const exactHit = hits.some(function (h) {
+        const full = h.s.toUpperCase();
+        const bare = full.replace(/\.CA$/, '');
+        return full === q || bare === q;
+      });
+      if (q && q.length >= 2 && !exactHit) {
         const egxLike = list.some(s => /\.CA$/i.test(s.s));
         const raw = /[.\-^=]/.test(q) ? q : (egxLike ? q + '.CA' : q);
         html += '<button onclick="pickSymbol(\'' + raw + '\')" class="w-full text-right px-2.5 py-1.5 hover:bg-slate-800 text-xs text-emerald-400 font-bold">افتح الرمز ' + raw + '</button>';
