@@ -410,6 +410,14 @@
       return new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
     }
 
+    function tickerDate(ts) {
+      try {
+        const d = new Date(ts * 1000);
+        const f = new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', day: '2-digit', month: '2-digit' });
+        return f.format(d);
+      } catch (e) { return ''; }
+    }
+
     /* ---------------- التحميل من Yahoo ---------------- */
     const PROXIES = [
       function (u) { return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u); },
@@ -945,6 +953,7 @@
           '<span class="font-bold text-slate-200">' + item.symbol + '</span>' +
           '<span class="text-slate-300">' + item.price + '</span>' +
           '<span class="' + (item.up ? 'text-emerald-400' : 'text-rose-400') + ' font-bold">' + item.change + '</span>' +
+          (item.session ? '<span class="text-slate-500">' + item.session + '</span>' : '') +
         '</div>'
       )).join('');
     }
@@ -991,17 +1000,30 @@
 
     async function refreshTickerOne(it) {
       try {
-        const out = await fetchSeries(it.s, '1D');
-        const b = out.bars;
-        if (b.length >= 2) {
-          const l = b[b.length - 1], p = b[b.length - 2];
-          const ch = ((l.close - p.close) / p.close) * 100;
+        let out = null;
+        try { out = await fetchLocal(it.s, '1D'); } catch (e) { out = null; }
+        if (!out) { try { out = await fetchSeries(it.s, '1D'); } catch (e) { out = null; } }
+        const b = out && out.bars ? out.bars : [];
+        if (b.length) {
+          const l = b[b.length - 1];
           it.price = fmt(l.close);
-          it.change = (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%';
-          it.up = ch >= 0;
-          renderTicker();
+          it.session = tickerDate(l.t);
+          if (b.length >= 2) {
+            const p = b[b.length - 2];
+            const ch = ((l.close - p.close) / p.close) * 100;
+            it.change = (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%';
+            it.up = ch >= 0;
+          } else {
+            it.change = '';
+          }
+        } else {
+          it.price = '—';
+          it.session = '';
         }
-      } catch (e) {}
+      } catch (e) {
+        it.price = '—';
+      }
+      renderTicker();
     }
 
     /* ---------------- إظهار/إخفاء رسم التحليل ---------------- */
