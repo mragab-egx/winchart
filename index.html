@@ -1295,37 +1295,38 @@
         const pos = calPos(ev);
         if (!pos) continue;
         const x = calXFor(pos);
-        if (x == null || x < 2 || x > paneW - 2) continue;
+        if (x == null || x < 4 || x > paneW - 4) continue;
         items.push({ ev: ev, x: x, future: pos.off > 0 });
       }
       items.sort((a, b) => (b.ev.i - a.ev.i) || (a.x - b.x));
 
-      const ROWS = 3;
+      const ROWS = 2;
       const rowRight = [];
       const axisH = ts.height();
       const frag = document.createDocumentFragment();
       for (const it of items) {
+        const label = calLabel(it.ev);
+        const w = Math.min(92, 18 + label.length * 6.4);
+        let row = -1;
+        for (let r = 0; r < ROWS; r++) {
+          if (rowRight[r] == null || it.x - w / 2 > rowRight[r] + 3) { row = r; break; }
+        }
+        if (row < 0) continue;              /* مفيش مكان للعلامة → منرسمش الخط كمان */
+        rowRight[row] = it.x + w / 2;
+
         const color = CAL_IMP_COLOR[String(it.ev.i)] || '#64748b';
         const line = document.createElement('div');
         line.style.cssText = 'position:absolute;left:' + it.x.toFixed(1) + 'px;top:0;width:0;height:' + paneH +
-          'px;border-left:1px dashed ' + color + ';opacity:' + (it.future ? '0.75' : '0.45') + ';pointer-events:none;';
+          'px;border-left:1px dashed ' + color + ';opacity:' + (it.future ? '0.7' : '0.32') + ';pointer-events:none;';
         frag.appendChild(line);
 
-        const label = calLabel(it.ev);
-        const w = Math.min(104, 20 + label.length * 6.6);
-        let row = -1;
-        for (let r = 0; r < ROWS; r++) {
-          if (rowRight[r] == null || it.x - w / 2 > rowRight[r] + 4) { row = r; break; }
-        }
-        if (row < 0) continue;
-        rowRight[row] = it.x + w / 2;
-
+        const cx = Math.min(Math.max(it.x, w / 2 + 2), paneW - w / 2 - 2);
         const pill = document.createElement('button');
-        pill.style.cssText = 'position:absolute;left:' + it.x.toFixed(1) + 'px;bottom:' + (axisH + 6 + row * 22) +
-          'px;transform:translateX(-50%);pointer-events:auto;display:flex;align-items:center;gap:3px;' +
-          'padding:2px 5px;border-radius:5px;font-size:10px;font-weight:700;line-height:1.1;white-space:nowrap;' +
+        pill.style.cssText = 'position:absolute;left:' + cx.toFixed(1) + 'px;bottom:' + (axisH + 4 + row * 20) +
+          'px;transform:translateX(-50%);pointer-events:auto;display:flex;align-items:center;gap:2px;' +
+          'padding:1px 4px;border-radius:4px;font-size:9px;font-weight:700;line-height:1.35;white-space:nowrap;' +
           'background:#0b1319;color:#e2e8f0;border:1px solid ' + color + (it.future ? ';border-style:dashed' : '') + ';' +
-          'font-family:Cairo,sans-serif;cursor:pointer;max-width:' + w + 'px;overflow:hidden;';
+          'font-family:Cairo,sans-serif;cursor:pointer;max-width:' + w + 'px;overflow:hidden;z-index:2;';
         pill.innerHTML = '<span style="color:' + color + ';font-weight:800">' + (CAL_ICON[it.ev.c] || '•') + '</span>' +
           '<span style="overflow:hidden;text-overflow:ellipsis">' + label + '</span>';
         pill.onclick = (function (ev) { return function (e2) { e2.stopPropagation(); calOpenCard(ev); }; })(it.ev);
@@ -1620,4 +1621,4 @@
 
   </script>
 </body>
-</html>
+            </html>
