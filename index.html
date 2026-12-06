@@ -1321,30 +1321,48 @@
       }
       items.sort((a, b) => a.x - b.x);
 
-      /* تجميع اللي على نفس اليوم: خط واحد، وأكتر من علامة في صفوف مختلفة */
+      /* تجميع اللي على نفس اليوم: خط واحد لكل يوم وكل أحداثه فوق بعض */
       const clusters = [];
       for (const it of items) {
         const last = clusters[clusters.length - 1];
         if (last && it.x - last.x < 26) { last.members.push(it); continue; }
-        clusters.push({ x: it.x, future: it.future, members: [it] });
+        clusters.push({ x: it.x, members: [it] });
       }
 
-      const ROWS = 3;
-      const rowRight = [];
       const axisH = ts.height();
+      const volH = Math.round(paneH * 0.18);          /* منطقة الفوليوم */
+      const rowH = 16;
+      const stripBase = axisH + volH + 5;             /* فوق الفوليوم، بعيد عن شريط الأدوات */
+      const maxRows = Math.max(4, Math.floor((paneH - volH - 24) / rowH));
+      const rowRight = [];
       const frag = document.createDocumentFragment();
+
+      const widthOf = function (it) {
+        const label = calLabel(it.ev);
+        return Math.min(76, 16 + label.length * 6.2);
+      };
+
       for (const cl of clusters) {
         cl.members.sort((a, b) => b.ev.i - a.ev.i);
-        let drewLine = false;
-        for (const it of cl.members) {
-          const label = calLabel(it.ev);
-          const w = Math.min(76, 16 + label.length * 6.2);
-          let row = -1;
-          for (let r = 0; r < ROWS; r++) {
-            if (rowRight[r] == null || cl.x - w / 2 > rowRight[r] + 3) { row = r; break; }
+        let base = -1;
+        for (let b0 = 0; b0 + cl.members.length <= maxRows && base < 0; b0++) {
+          let ok = true;
+          for (let i = 0; i < cl.members.length; i++) {
+            const w = widthOf(cl.members[i]);
+            const r = b0 + i;
+            if (rowRight[r] != null && cl.x - w / 2 <= rowRight[r] + 3) { ok = false; break; }
           }
-          if (row < 0) continue;
-          rowRight[row] = cl.x + w / 2;
+          if (ok) base = b0;
+        }
+        if (base < 0) base = 0;                        /* مفيش مكان نضيف: نعرضهم فوق بعض بدل ما نشيلهم */
+
+        let drewLine = false;
+        for (let i = 0; i < cl.members.length; i++) {
+          const it = cl.members[i];
+          const row = Math.min(base + i, maxRows + 4);
+          const label = calLabel(it.ev);
+          const w = widthOf(it);
+          rowRight[row] = Math.max(rowRight[row] == null ? -999 : rowRight[row], cl.x + w / 2);
 
           const color = CAL_IMP_COLOR[String(it.ev.i)] || '#64748b';
           if (!drewLine) {
@@ -1357,9 +1375,9 @@
 
           const cx = Math.min(Math.max(cl.x, w / 2 + 2), paneW - w / 2 - 2);
           const pill = document.createElement('button');
-          pill.style.cssText = 'position:absolute;left:' + cx.toFixed(1) + 'px;bottom:' + (axisH + 3 + row * 19) +
+          pill.style.cssText = 'position:absolute;left:' + cx.toFixed(1) + 'px;bottom:' + (stripBase + row * rowH) +
             'px;transform:translateX(-50%);pointer-events:auto;display:flex;align-items:center;gap:2px;' +
-            'padding:1px 3px;border-radius:4px;font-size:9px;font-weight:700;line-height:1.3;white-space:nowrap;' +
+            'padding:0 3px;height:14px;border-radius:4px;font-size:9px;font-weight:700;line-height:14px;white-space:nowrap;' +
             'background:#0b1319;color:#e2e8f0;border:1px solid ' + color + (it.future ? ';border-style:dashed' : '') + ';' +
             'font-family:Cairo,sans-serif;cursor:pointer;max-width:' + w + 'px;overflow:hidden;z-index:2;';
           pill.innerHTML = '<span style="color:' + color + ';font-weight:800">' + (CAL_ICON[it.ev.c] || '•') + '</span>' +
@@ -1660,4 +1678,4 @@
 
   </script>
 </body>
-      </html>
+                                                                                   </html>
