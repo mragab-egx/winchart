@@ -53,7 +53,7 @@ jobs:
                   time.sleep(0.3)
               return out
 
-          def slim(e, desc):
+          def slim(e, desc_min=None):
               if not e.get("date"):
                   return None
               r = {"d": e["date"], "c": e.get("country"), "i": e.get("importance"), "t": e.get("title")}
@@ -65,12 +65,12 @@ jobs:
                   v = e.get(s)
                   if v:
                       r[k] = v
-              if desc and (e.get("importance") or -1) >= 0 and e.get("comment"):
+              if desc_min is not None and (e.get("importance") or -1) >= desc_min and e.get("comment"):
                   r["x"] = str(e["comment"])[:180]
               return r
 
-          def write(path, evs, desc):
-              recs = [x for x in (slim(e, desc) for e in evs) if x]
+          def write(path, evs, desc_min=None):
+              recs = [x for x in (slim(e, desc_min) for e in evs) if x]
               recs.sort(key=lambda r: r["d"])
               doc = {"fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                      "count": len(recs), "events": recs}
@@ -82,8 +82,8 @@ jobs:
 
           hist = window(today - datetime.timedelta(days=190), today - datetime.timedelta(days=3))
           live = window(today - datetime.timedelta(days=3), today + datetime.timedelta(days=10))
-          n1 = write("data/cal-hist.json", hist, True)
-          n2 = write("data/cal-live.json", live, False)
+          n1 = write("data/cal-hist.json", hist, 0)
+          n2 = write("data/cal-live.json", live, 1)
           if n1 == 0 or n2 == 0:
               raise SystemExit("empty calendar payload, refusing to commit")
           PY
