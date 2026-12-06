@@ -1321,48 +1321,52 @@
       }
       items.sort((a, b) => a.x - b.x);
 
-      /* تجميع الأحداث المتقاربة: يفضل الأهم */
-      const slots = [];
+      /* تجميع اللي على نفس اليوم: خط واحد، وأكتر من علامة في صفوف مختلفة */
+      const clusters = [];
       for (const it of items) {
-        const last = slots[slots.length - 1];
-        if (last && it.x - last.x < 26) {
-          if (it.ev.i > last.ev.i) { last.ev = it.ev; last.future = it.future; }
-          continue;
-        }
-        slots.push(it);
+        const last = clusters[clusters.length - 1];
+        if (last && it.x - last.x < 26) { last.members.push(it); continue; }
+        clusters.push({ x: it.x, future: it.future, members: [it] });
       }
 
       const ROWS = 3;
       const rowRight = [];
       const axisH = ts.height();
       const frag = document.createDocumentFragment();
-      for (const it of slots) {
-        const label = calLabel(it.ev);
-        const w = Math.min(76, 16 + label.length * 6.2);
-        let row = -1;
-        for (let r = 0; r < ROWS; r++) {
-          if (rowRight[r] == null || it.x - w / 2 > rowRight[r] + 3) { row = r; break; }
+      for (const cl of clusters) {
+        cl.members.sort((a, b) => b.ev.i - a.ev.i);
+        let drewLine = false;
+        for (const it of cl.members) {
+          const label = calLabel(it.ev);
+          const w = Math.min(76, 16 + label.length * 6.2);
+          let row = -1;
+          for (let r = 0; r < ROWS; r++) {
+            if (rowRight[r] == null || cl.x - w / 2 > rowRight[r] + 3) { row = r; break; }
+          }
+          if (row < 0) continue;
+          rowRight[row] = cl.x + w / 2;
+
+          const color = CAL_IMP_COLOR[String(it.ev.i)] || '#64748b';
+          if (!drewLine) {
+            drewLine = true;
+            const line = document.createElement('div');
+            line.style.cssText = 'position:absolute;left:' + cl.x.toFixed(1) + 'px;top:0;width:0;height:' + paneH +
+              'px;border-left:1px dashed ' + color + ';opacity:' + (it.future ? '0.7' : '0.3') + ';pointer-events:none;';
+            frag.appendChild(line);
+          }
+
+          const cx = Math.min(Math.max(cl.x, w / 2 + 2), paneW - w / 2 - 2);
+          const pill = document.createElement('button');
+          pill.style.cssText = 'position:absolute;left:' + cx.toFixed(1) + 'px;bottom:' + (axisH + 3 + row * 19) +
+            'px;transform:translateX(-50%);pointer-events:auto;display:flex;align-items:center;gap:2px;' +
+            'padding:1px 3px;border-radius:4px;font-size:9px;font-weight:700;line-height:1.3;white-space:nowrap;' +
+            'background:#0b1319;color:#e2e8f0;border:1px solid ' + color + (it.future ? ';border-style:dashed' : '') + ';' +
+            'font-family:Cairo,sans-serif;cursor:pointer;max-width:' + w + 'px;overflow:hidden;z-index:2;';
+          pill.innerHTML = '<span style="color:' + color + ';font-weight:800">' + (CAL_ICON[it.ev.c] || '•') + '</span>' +
+            '<span style="overflow:hidden;text-overflow:ellipsis">' + label + '</span>';
+          pill.onclick = (function (ev) { return function (e2) { e2.stopPropagation(); calOpenCard(ev); }; })(it.ev);
+          frag.appendChild(pill);
         }
-        if (row < 0) continue;
-        rowRight[row] = it.x + w / 2;
-
-        const color = CAL_IMP_COLOR[String(it.ev.i)] || '#64748b';
-        const line = document.createElement('div');
-        line.style.cssText = 'position:absolute;left:' + it.x.toFixed(1) + 'px;top:0;width:0;height:' + paneH +
-          'px;border-left:1px dashed ' + color + ';opacity:' + (it.future ? '0.7' : '0.3') + ';pointer-events:none;';
-        frag.appendChild(line);
-
-        const cx = Math.min(Math.max(it.x, w / 2 + 2), paneW - w / 2 - 2);
-        const pill = document.createElement('button');
-        pill.style.cssText = 'position:absolute;left:' + cx.toFixed(1) + 'px;bottom:' + (axisH + 3 + row * 19) +
-          'px;transform:translateX(-50%);pointer-events:auto;display:flex;align-items:center;gap:2px;' +
-          'padding:1px 3px;border-radius:4px;font-size:9px;font-weight:700;line-height:1.3;white-space:nowrap;' +
-          'background:#0b1319;color:#e2e8f0;border:1px solid ' + color + (it.future ? ';border-style:dashed' : '') + ';' +
-          'font-family:Cairo,sans-serif;cursor:pointer;max-width:' + w + 'px;overflow:hidden;z-index:2;';
-        pill.innerHTML = '<span style="color:' + color + ';font-weight:800">' + (CAL_ICON[it.ev.c] || '•') + '</span>' +
-          '<span style="overflow:hidden;text-overflow:ellipsis">' + label + '</span>';
-        pill.onclick = (function (ev) { return function (e2) { e2.stopPropagation(); calOpenCard(ev); }; })(it.ev);
-        frag.appendChild(pill);
       }
       CAL.layer.appendChild(frag);
     }
@@ -1653,4 +1657,4 @@
 
   </script>
 </body>
-        </html>
+</html>
