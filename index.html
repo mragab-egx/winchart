@@ -1353,19 +1353,47 @@
       const lineOp = groups.length > 14 ? 0.16 : (groups.length > 7 ? 0.24 : 0.34);
       const frag = document.createDocumentFragment();
 
-      for (const g of groups) {
-        const top = g.members.slice().sort((a, b) => b.i - a.i)[0];
-        const color = CAL_IMP_COLOR[String(top.i)] || '#64748b';
+      /* مواضع العلامات: مسافة مضمونة بين كل علامة واللي جنبها، حتى عند حواف الشارت */
+      const items = groups.map(function (g) {
+        const top = g.members.slice().sort(function (a, b) { return b.i - a.i; })[0];
         const n = g.members.length;
+        return {
+          g: g, top: top, n: n,
+          color: CAL_IMP_COLOR[String(top.i)] || '#64748b',
+          label: (CAL_ICON[top.c] || '•') + (n > 1 ? ' ' + calAr(n) : ''),
+          w: n > 1 ? 30 : 18,
+          cx: 0
+        };
+      });
+      const GAP = 3;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        let cx = Math.min(Math.max(it.g.x, it.w / 2 + 2), paneW - it.w / 2 - 2);
+        if (i > 0) {
+          const p = items[i - 1];
+          cx = Math.max(cx, p.cx + p.w / 2 + it.w / 2 + GAP);
+        }
+        it.cx = cx;
+      }
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        const lim = paneW - it.w / 2 - 2;
+        if (it.cx > lim) it.cx = lim;
+        if (i > 0) {
+          const p = items[i - 1];
+          const maxPrev = it.cx - it.w / 2 - p.w / 2 - GAP;
+          if (p.cx > maxPrev) p.cx = maxPrev;
+        }
+      }
+
+      for (const it of items) {
+        const g = it.g, top = it.top, n = it.n, color = it.color, label = it.label, w = it.w, cx = it.cx;
 
         const line = document.createElement('div');
         line.style.cssText = 'position:absolute;left:' + g.x.toFixed(1) + 'px;top:0;width:0;height:' + paneH +
           'px;border-left:1px dashed ' + color + ';opacity:' + (g.future ? Math.max(lineOp, 0.5) : lineOp) + ';pointer-events:none;';
         frag.appendChild(line);
 
-        const label = (CAL_ICON[top.c] || '•') + (n > 1 ? ' ' + calAr(n) : '');
-        const w = n > 1 ? 30 : 18;
-        const cx = Math.min(Math.max(g.x, w / 2 + 2), paneW - w / 2 - 2);
         const mk = document.createElement('button');
         mk.style.cssText = 'position:absolute;left:' + cx.toFixed(1) + 'px;bottom:' + baseY +
           'px;transform:translateX(-50%);pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:2px;' +
@@ -1381,6 +1409,7 @@
         })(g.members.slice());
         frag.appendChild(mk);
       }
+
       CAL.layer.appendChild(frag);
     }
 
@@ -1704,4 +1733,4 @@
 
   </script>
 </body>
-        </html>
+      </html>
