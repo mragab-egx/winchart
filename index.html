@@ -1492,10 +1492,10 @@
       let age = '';
       if (t) {
         const mins = Math.max(0, Math.round((Date.now() - t.getTime()) / 60000));
-        age = ' · قبل ' + calAr(mins) + ' دقيقة' + (mins >= 45 ? ' · البيانات متأخرة' : '');
+        age = ' · قبل ' + calAr(mins) + ' دقيقة';
       }
       el.textContent = (CAL.source === 'live' ? 'مباشر من TradingView' : 'تحديث تلقائي من لقطة GitHub') +
-        (hh ? ' · آخر تحديث ' + hh : '') + age + ' · ' + calAr(CAL.events.length) + ' حدث';
+        (hh ? ' · آخر تغيير في البيانات ' + hh : '') + age + ' · ' + calAr(CAL.events.length) + ' حدث';
     }
 
     function calFmtDate(d) {
