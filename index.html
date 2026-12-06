@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>WinChart - منصة الرسوم البيانية والتحليل الذكي</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
@@ -31,12 +31,29 @@
     #symMenuSearch { min-width: 0; }
     #symMenuList { max-height: 16rem; }
     #chartContainer { width: 100%; }
+    /* شاشة كاملة: الشارت ياخد كل الشاشة والهيدر والشريط يختفوا */
+    body.fs-chart { overflow: hidden; }
+    body.fs-chart .fs-hide { display: none !important; }
+    body.fs-chart main { height: 100vh; overflow-y: auto; }
+    body.fs-chart #chartContainer { height: 100vh !important; }
+    /* لاندسكيب: نستخدم العرض الزيادة بدل ما نمدد عمود الموبايل */
+    @media (orientation: landscape) and (max-height: 560px) {
+      header { flex-wrap: nowrap !important; overflow-x: auto; }
+      #chartContainer { height: calc(100vh - 112px) !important; min-height: 210px; }
+    }
+    /* تابلت: الشارت ياخد النصيب الأكبر */
+    @media (min-width: 768px) {
+      #chartContainer { height: clamp(420px, 64vh, 720px) !important; }
+    }
+    @media (min-width: 1024px) {
+      #chartContainer { height: clamp(480px, 68vh, 800px) !important; }
+    }
   </style>
 </head>
 <body class="flex flex-col min-h-screen">
 
   <!-- 1. الشريط المباشر للأصول في أعلى الشاشة مع زر التخصيص -->
-  <div class="flex items-center bg-[#0d141a] border-b border-slate-800 h-8 px-2 select-none z-40">
+  <div class="fs-hide flex items-center bg-[#0d141a] border-b border-slate-800 h-8 px-2 select-none z-40">
     <button onclick="openTickerModal()" class="flex items-center gap-1 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 rounded px-2 py-0.5 text-[10px] font-bold shrink-0 ml-2 transition">
       <span>⚙️</span>
       <span>تخصيص الشريط</span>
@@ -47,7 +64,7 @@
   </div>
 
   <!-- 2. شريط التنقل الرئيسي باسم WinChart + الإطار الزمني + عداد المؤشرات + مختبر الذكاء الاصطناعي -->
-  <header class="flex flex-wrap items-center justify-between gap-2 bg-[#0f171e] border-b border-slate-800 px-3 py-2 z-30">
+  <header class="fs-hide flex flex-wrap items-center justify-between gap-2 bg-[#0f171e] border-b border-slate-800 px-3 py-2 z-30">
     <div class="flex items-center gap-3">
       <div class="flex items-center gap-2">
         <div class="w-6 h-6 rounded-md bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-slate-950 font-extrabold text-[11px] shadow-md">W</div>
@@ -163,12 +180,12 @@
         <span id="sessionInfo" class="text-[10px] text-slate-400"></span>
       </div>
 
-      <!-- أدوات الرسم وحفظ الصورة -->
+      <!-- القلم: الرسم والتحليل في شيت واحد + شاشة كاملة + صورة -->
       <div class="absolute bottom-9 left-2 flex items-center gap-1.5 z-20">
-        <button onclick="startDraw('trend')" title="خط اتجاه بنقطتين" class="bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold px-2 py-1 rounded-lg">📐 اتجاه</button>
-        <button onclick="startDraw('hline')" title="خط أفقي دعم/مقاومة" class="bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold px-2 py-1 rounded-lg">➖ أفقي</button>
-        <button onclick="clearDrawings()" title="مسح الرسومات" class="bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold px-2 py-1 rounded-lg">🧹 مسح</button>
-        <button onclick="exportPNG()" title="حفظ صورة الشارت" class="bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold px-2 py-1 rounded-lg">📷 صورة</button>
+        <button id="penBtn" onclick="togglePenSheet()" title="الرسم والتحليل" class="flex items-center gap-1 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-300 text-[11px] font-extrabold px-2.5 py-1 rounded-lg">✏️ رسم</button>
+        <button id="fsBtn" onclick="toggleFullChart()" title="شاشة كاملة" class="bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold px-2 py-1 rounded-lg">⛶</button>
+        <button onclick="exportPNG()" title="حفظ صورة الشارت" class="bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold px-2 py-1 rounded-lg">📷</button>
+        <button id="fsExitBtn" onclick="exitFullChart()" class="hidden bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-rose-200 text-[11px] font-extrabold px-2.5 py-1 rounded-lg">⤡ خروج</button>
       </div>
 
       <div id="drawHint" class="hidden absolute top-10 right-2 bg-amber-500/20 border border-amber-500/50 text-amber-300 text-[11px] font-bold px-2 py-1 rounded-lg z-20"></div>
@@ -176,7 +193,7 @@
     </div>
 
     <!-- شريط الأحداث الاقتصادية التفاعلي أسفل الشارت -->
-    <div class="bg-[#0d141a] border-t border-slate-800 px-3 py-1.5 flex items-center justify-between text-[11px] overflow-x-auto gap-4">
+    <div class="fs-hide bg-[#0d141a] border-t border-slate-800 px-3 py-1.5 flex items-center justify-between text-[11px] overflow-x-auto gap-4">
       <div class="flex items-center gap-2 shrink-0">
         <span class="text-amber-400 font-bold">📅 تقويم الأحداث على الخط الزمني:</span>
       </div>
@@ -230,7 +247,7 @@
   </main>
 
   <!-- 6. قسم الأخبار العالمية الهامة أسفل الشاشة -->
-  <section class="bg-[#0c1218] border-t border-slate-800 px-4 py-4">
+  <section class="fs-hide bg-[#0c1218] border-t border-slate-800 px-4 py-4">
     <div class="max-w-6xl mx-auto">
       <div class="flex items-center justify-between mb-3">
         <h2 class="text-sm font-extrabold text-white flex items-center gap-2">
@@ -267,6 +284,50 @@
       </div>
     </div>
   </section>
+
+  <!-- شيت القلم: الرسم + المؤشرات + التحليل -->
+  <div id="penSheet" class="hidden fixed inset-0 z-[60]">
+    <div class="absolute inset-0 bg-black/60" onclick="closePenSheet()"></div>
+    <div class="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto glass-panel rounded-t-2xl border-t-2 border-emerald-500/50 p-3 space-y-3 sm:inset-y-0 sm:left-auto sm:right-0 sm:w-80 sm:max-h-none sm:rounded-none sm:rounded-l-2xl sm:border-t-0 sm:border-r-2">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <span class="text-sm font-extrabold text-emerald-400">✏️ الرسم والتحليل</span>
+        <button onclick="closePenSheet()" class="text-slate-400 hover:text-white text-sm">✕</button>
+      </div>
+
+      <div>
+        <div class="text-[11px] font-bold text-slate-400 mb-1.5">أدوات الرسم</div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button onclick="penDraw('trend')" class="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold py-1.5 rounded-lg">📐 اتجاه</button>
+          <button onclick="penDraw('hline')" class="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold py-1.5 rounded-lg">➖ أفقي</button>
+          <button onclick="penClear()" class="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-rose-300 text-[11px] font-bold py-1.5 rounded-lg">🧹 مسح</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-bold text-slate-400">المؤشرات على الشارت</span>
+          <button onclick="addTechnicalIndicator()" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-0.5 rounded">+ مؤشر فني</button>
+        </div>
+        <div id="penIndList" class="space-y-1.5 text-xs"></div>
+      </div>
+
+      <div>
+        <div class="text-[11px] font-bold text-slate-400 mb-1.5">التحليل</div>
+        <div class="grid grid-cols-1 gap-1.5">
+          <button onclick="penAiLab()" class="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold py-1.5 rounded-lg">🧠 مختبر التحليل الذكي (8 مدارس)</button>
+          <button onclick="penAnalyze()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-extrabold py-1.5 rounded-lg">⚡ تحليل الشارت الآن</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-[11px] font-bold text-slate-400 mb-1.5">الصورة والشاشة</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button onclick="exportPNG()" class="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold py-1.5 rounded-lg">📷 حفظ صورة</button>
+          <button onclick="penFullChart()" class="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold py-1.5 rounded-lg">⛶ شاشة كاملة</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- نافذة تخصيص شريط الأصول العلوي -->
   <div id="tickerModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
@@ -819,7 +880,7 @@
 
     function renderActiveIndicators() {
       $('activeCountBadge').textContent = activeIndicators.filter(i => i.visible).length;
-      $('activeItemsList').innerHTML = activeIndicators.map((ind, idx) => (
+      const listHtml = activeIndicators.map((ind, idx) => (
         '<div class="flex items-center justify-between bg-slate-900 border border-slate-800 px-2.5 py-1.5 rounded-lg">' +
           '<span class="font-bold ' + (ind.visible ? 'text-slate-200' : 'text-slate-500 line-through') + '">' + ind.name + '</span>' +
           '<div class="flex items-center gap-1.5">' +
@@ -828,6 +889,9 @@
           '</div>' +
         '</div>'
       )).join('');
+      $('activeItemsList').innerHTML = listHtml;
+      const pen = $('penIndList');
+      if (pen) pen.innerHTML = listHtml;
     }
 
     function applyIndicator(id, visible) {
@@ -861,6 +925,59 @@
       renderActiveIndicators();
     }
     function toggleIndicatorsDropdown() { $('indicatorsDropdown').classList.toggle('hidden'); }
+
+    /* ---------------- شيت القلم: الرسم + المؤشرات + التحليل ---------------- */
+    function togglePenSheet() {
+      const s = $('penSheet');
+      if (s.classList.contains('hidden')) { renderActiveIndicators(); s.classList.remove('hidden'); }
+      else s.classList.add('hidden');
+    }
+    function closePenSheet() { $('penSheet').classList.add('hidden'); }
+    function penDraw(mode) { closePenSheet(); startDraw(mode); }
+    function penClear() { clearDrawings(); renderActiveIndicators(); }
+    function penAiLab() { closePenSheet(); const p = $('aiLabPanel'); if (p.classList.contains('hidden')) p.classList.remove('hidden'); }
+    function penAnalyze() { closePenSheet(); runAiAnalysis('full'); }
+    function penFullChart() { closePenSheet(); if (!document.body.classList.contains('fs-chart')) enterFullChart(); }
+
+    /* ---------------- شاشة كاملة للشارت ---------------- */
+    function enterFullChart() {
+      document.body.classList.add('fs-chart');
+      const ex = $('fsExitBtn'); if (ex) ex.classList.remove('hidden');
+      try {
+        if (document.documentElement.requestFullscreen) {
+          const p = document.documentElement.requestFullscreen();
+          if (p && p.catch) p.catch(function () {});
+        }
+      } catch (e) {}
+      setTimeout(sizeChart, 120); setTimeout(sizeChart, 420);
+    }
+    function exitFullChart() {
+      document.body.classList.remove('fs-chart');
+      const ex = $('fsExitBtn'); if (ex) ex.classList.add('hidden');
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          const p = document.exitFullscreen();
+          if (p && p.catch) p.catch(function () {});
+        }
+      } catch (e) {}
+      setTimeout(sizeChart, 120); setTimeout(sizeChart, 420);
+    }
+    function toggleFullChart() {
+      if (document.body.classList.contains('fs-chart')) exitFullChart(); else enterFullChart();
+    }
+    document.addEventListener('fullscreenchange', function () {
+      if (!document.fullscreenElement && document.body.classList.contains('fs-chart')) {
+        document.body.classList.remove('fs-chart');
+        const ex = $('fsExitBtn'); if (ex) ex.classList.add('hidden');
+      }
+      setTimeout(sizeChart, 150);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      const ps = $('penSheet');
+      if (ps && !ps.classList.contains('hidden')) { closePenSheet(); return; }
+      if (document.body.classList.contains('fs-chart')) exitFullChart();
+    });
 
     /* ---------------- مختبر التحليل: كل رقم محسوب من الشموع الحقيقية ---------------- */
     let selectedSchool = 'SMC';
