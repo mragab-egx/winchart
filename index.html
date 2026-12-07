@@ -522,6 +522,35 @@
       return new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
     }
 
+    /* آخر جلسة متوقعة من جارد البيانات (data/watch.json) — للتنبيه لو البيانات متأخرة */
+    let EXPECTED_SESSION = null, LAST_SESSION_TS = null;
+    function yahooDateArShort(ts) {
+      const d = new Date(ts * 1000);
+      return new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long' }).format(d);
+    }
+    function setSessionInfo(ts) {
+      LAST_SESSION_TS = ts;
+      const el = $('sessionInfo');
+      if (!el || ts == null) return;
+      const ar = yahooDateArShort(ts);
+      const stale = !!(EXPECTED_SESSION && state.tf === '1D' && yahooDate(ts) < EXPECTED_SESSION);
+      el.textContent = stale
+        ? ('بيانات متأخرة — آخر جلسة: ' + ar)
+        : ('آخر جلسة: ' + ar + (state.tf === '1W' ? ' (أسبوع)' : ''));
+      el.className = 'text-[10px] px-2 py-0.5 rounded-full border ' + (stale
+        ? 'font-bold text-rose-200 bg-[#1c1114] border-rose-500/70'
+        : 'text-slate-300 bg-[#0d141a] border-slate-700/70');
+    }
+    fetch('data/watch.json', { cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then(j => {
+        if (j && j.expected_session) {
+          EXPECTED_SESSION = j.expected_session;
+          if (LAST_SESSION_TS != null) setSessionInfo(LAST_SESSION_TS);
+        }
+      })
+      .catch(() => {});
+
     function tickerDate(ts) {
       try {
         const d = new Date(ts * 1000);
@@ -648,7 +677,7 @@
       $('priceMain').className = 'text-base font-extrabold ' + (up ? 'text-emerald-400' : 'text-rose-400');
       $('priceChange').textContent = (up ? '+' : '') + diff.toFixed(2) + ' (' + (up ? '+' : '') + pct.toFixed(2) + '%)';
       $('priceChange').className = 'text-[11px] font-bold ' + (up ? 'text-emerald-400' : 'text-rose-400');
-      $('sessionInfo').textContent = 'آخر جلسة: ' + yahooDateAr(last.t) + (state.tf === '1W' ? ' (أسبوع)' : '');
+      setSessionInfo(last.t);
       $('dataSourceTag').textContent = state.src === 'local' ? 'المصدر: لقطة محفوظة من Yahoo' : 'المصدر: Yahoo Finance';
       if (state.src === 'local') setStatus('لقطة محفوظة — آخر جلسة ' + yahooDate(last.t), 'load');
       else setStatus('بيانات Yahoo مباشرة', 'ok');
