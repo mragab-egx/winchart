@@ -1597,6 +1597,13 @@
     const CAL_IMP_AR = { '1': 'عالي', '0': 'متوسط', '-1': 'منخفض' };
     const CAL_IMP_COLOR = { '1': '#f43f5e', '0': '#38bdf8', '-1': '#64748b' };
     const CAL_CODE = { US: 'US', EU: 'EU', GB: 'GB', JP: 'JP', EG: 'EG' };
+
+    function calRgba(hex, a) {
+      const h = String(hex).replace('#', '');
+      const full = h.length === 3 ? h.split('').map(function (c) { return c + c; }).join('') : h;
+      const n = parseInt(full, 16) || 0;
+      return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+    }
     const CAL_GLOSS = {
       'Interest Rate': 'الفائدة',
       'Fed Interest Rate Decision': 'قرار الفيدرالي',
@@ -1872,16 +1879,20 @@
       for (const it of items) {
         const guide = document.createElement('div');
         guide.style.cssText = 'position:absolute;left:' + it.x.toFixed(1) + 'px;top:0;width:0;height:' + Math.max(0, g0.bandTop) + 'px;' +
-          'border-left:1px dashed ' + it.color + ';opacity:' + (it.future ? 0.34 : 0.16) + ';pointer-events:none;z-index:0;';
+          'border-left:1px dashed ' + it.color + ';opacity:' + (it.future ? 0.26 : 0.10) + ';pointer-events:none;z-index:0;';
         frag.appendChild(guide);
 
         const mk = document.createElement('button');
-        mk.style.cssText = 'position:absolute;left:' + it.x.toFixed(1) + 'px;top:' + mkTop + 'px;transform:translateX(-50%);' +
-          'pointer-events:auto;display:flex;align-items:center;justify-content:center;height:13px;min-width:' + it.w + 'px;' +
-          'padding:0 2px;border:0;border-radius:3px;font-family:Cairo,sans-serif;font-size:7px;font-weight:800;line-height:1;' +
-          'white-space:nowrap;background:' + it.color + ';color:#06121a;cursor:pointer;z-index:2;' +
+        mk.style.cssText = 'position:absolute;left:' + it.x.toFixed(1) + 'px;top:' + g0.bandTop + 'px;transform:translateX(-50%);' +
+          'pointer-events:auto;display:flex;align-items:center;justify-content:center;height:' + g0.bandH + 'px;padding:0 1px;' +
+          'border:0;background:transparent;cursor:pointer;z-index:2;';
+        const chip = document.createElement('span');
+        chip.style.cssText = 'display:flex;align-items:center;justify-content:center;height:13px;min-width:' + it.w + 'px;' +
+          'padding:0 2px;border-radius:3px;font-family:Cairo,sans-serif;font-size:7px;font-weight:800;line-height:1;' +
+          'white-space:nowrap;background:' + calRgba(it.color, 0.22) + ';color:' + it.color + ';' +
           (it.future ? 'opacity:0.62;' : '');
-        mk.textContent = it.label;
+        chip.textContent = it.label;
+        mk.appendChild(chip);
         mk.onclick = (function (evs, el) {
           return function (e2) {
             e2.stopPropagation();
@@ -1978,7 +1989,7 @@
       if (!p) {
         p = document.createElement('div');
         p.id = 'calPop';
-        p.style.cssText = 'position:fixed;z-index:90;display:none;min-width:140px;max-width:250px;max-height:55vh;overflow-y:auto;' +
+        p.style.cssText = 'position:fixed;z-index:90;display:none;min-width:140px;max-width:250px;max-height:150px;overflow-y:auto;' +
           'background:#0b1319;border:1px solid #1e293b;border-radius:10px;padding:7px 9px;font-family:Cairo,sans-serif;' +
           'direction:rtl;box-shadow:0 10px 28px rgba(0,0,0,0.6);';
         document.body.appendChild(p);
