@@ -1255,6 +1255,15 @@
       const px = ev.clientX - rect.left, py = ev.clientY - rect.top;
       let tm = null;
       try { tm = chart.timeScale().coordinateToTime(px); } catch (e) { tm = null; }
+      if (tm == null) {
+        try {
+          const li = chart.timeScale().coordinateToLogical(px);
+          if (li != null && state.candles.length) {
+            const idx = Math.max(0, Math.min(state.candles.length - 1, Math.round(li)));
+            tm = state.candles[idx].t;
+          }
+        } catch (e) {}
+      }
       const price = candleSeries.coordinateToPrice(py);
       if (tm == null || price == null) return;
       const hint = $('drawHint');
@@ -2184,4 +2193,4 @@
 
   </script>
 </body>
-      </html>
+        </html>
