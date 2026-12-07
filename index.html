@@ -1788,7 +1788,7 @@
       const paneH = Math.max(0, host.clientHeight - axisH);
       const paneW = Math.max(0, host.clientWidth - chart.priceScale('right').width());
       const mt = (typeof VOL_MARGIN_TOP === 'number' ? VOL_MARGIN_TOP : 0.82);
-      const bandH = 18;
+      const bandH = 20;
       const bandTop = Math.max(2, Math.round(paneH * mt) - bandH - 4);
       return { axisH: axisH, paneH: paneH, paneW: paneW, bandH: bandH, bandTop: bandTop };
     }
@@ -1838,7 +1838,7 @@
       if (!days.length) { CAL.layer.appendChild(frag); return; }
 
       /* تجميع المتقاربين: علامة واحدة لكل تجمع، والمسافة تكفي إنها ماتتصادمش */
-      const CLUSTER = Math.max(26, Math.round(paneW / 8));
+      const CLUSTER = Math.max(30, Math.round(paneW / 7));
       function mkItem(members, future) {
         const top = members.slice().sort(function (a2, b2) { return b2.i - a2.i; })[0];
         const n = members.length;
@@ -1846,8 +1846,8 @@
         return {
           top: top, n: n, future: future, members: members,
           color: CAL_IMP_COLOR[String(top.i)] || '#64748b',
-          label: n > 1 ? code + calAr(n) : code,
-          w: n > 1 ? 22 : 17
+          label: n > 1 ? code + String(n) : code,
+          w: n > 1 ? 26 : 19
         };
       }
       const groups = [];
@@ -1875,7 +1875,7 @@
         }
       }
 
-      const mkTop = g0.bandTop + Math.round((g0.bandH - 13) / 2);
+      const mkTop = g0.bandTop + Math.round((g0.bandH - 14) / 2);
       for (const it of items) {
         const guide = document.createElement('div');
         guide.style.cssText = 'position:absolute;left:' + it.x.toFixed(1) + 'px;top:0;width:0;height:' + Math.max(0, g0.bandTop) + 'px;' +
@@ -1887,9 +1887,9 @@
           'pointer-events:auto;display:flex;align-items:center;justify-content:center;height:' + g0.bandH + 'px;padding:0 1px;' +
           'border:0;background:transparent;cursor:pointer;z-index:2;';
         const chip = document.createElement('span');
-        chip.style.cssText = 'display:flex;align-items:center;justify-content:center;height:13px;min-width:' + it.w + 'px;' +
-          'padding:0 2px;border-radius:3px;font-family:Cairo,sans-serif;font-size:7px;font-weight:800;line-height:1;' +
-          'white-space:nowrap;background:' + calRgba(it.color, 0.22) + ';color:' + it.color + ';' +
+        chip.style.cssText = 'display:flex;align-items:center;justify-content:center;height:14px;min-width:' + it.w + 'px;' +
+          'padding:0 3px;border-radius:3px;font-family:Cairo,sans-serif;font-size:8.5px;font-weight:800;line-height:1;' +
+          'letter-spacing:0.2px;white-space:nowrap;background:' + calRgba(it.color, 0.28) + ';color:' + it.color + ';' +
           (it.future ? 'opacity:0.62;' : '');
         chip.textContent = it.label;
         mk.appendChild(chip);
@@ -1955,6 +1955,9 @@
     function calFmtDate(d) {
       return new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
     }
+    function calFmtShort(d) {
+      return new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+    }
     function calFmtTime(d) {
       return new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hour12: true }).format(d);
     }
@@ -2005,9 +2008,9 @@
       const list = evs.slice().sort(function (a, b) { return (a._ms || 0) - (b._ms || 0); });
       p.innerHTML = list.map(function (ev, i) {
         const d = new Date(ev._ms || ev.d);
-        return '<div style="padding:4px 0;' + (i === list.length - 1 ? '' : 'border-bottom:1px solid rgba(30,41,59,0.8)') + '">' +
-          '<div style="color:#e2e8f0;font-size:11px;font-weight:700;line-height:1.4">' + calTitle(ev) + '</div>' +
-          '<div style="color:#64748b;font-size:9px;margin-top:1px">' + calFmtDate(d) + ' · ' + calFmtTime(d) + '</div>' +
+        return '<div style="padding:5px 0;' + (i === list.length - 1 ? '' : 'border-bottom:1px solid rgba(30,41,59,0.8)') + '">' +
+          '<div style="color:#e2e8f0;font-size:11.5px;font-weight:700;line-height:1.45">' + calTitle(ev) + '</div>' +
+          '<div style="color:#7c8ea3;font-size:10px;margin-top:2px;white-space:normal">' + calFmtShort(d) + ' · ' + calFmtTime(d) + '</div>' +
         '</div>';
       }).join('');
       p.style.display = 'block';
