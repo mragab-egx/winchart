@@ -95,7 +95,7 @@ jobs:
                   return None
               return datetime.datetime.utcfromtimestamp(bars[-1][0]).date()
 
-          EGX = [x for x in SYMS if x.endswith(".CA")]
+          EGX = [x for x in SYMS if x.endswith(".CA")] + ["^CASE30"]
           have = [x for x in EGX if stored_last(x) is not None]
           exp = expected_session()
 
@@ -131,13 +131,14 @@ jobs:
               except Exception:
                   continue
               bars = (dd.get("series") or {}).get("1d") or []
-              if len(bars) < 2:
+              if len(bars) < 1:
                   continue
-              last, prev = bars[-1], bars[-2]
+              last = bars[-1]
+              prev = bars[-2] if len(bars) > 1 else None
               chg = None
-              if prev[4]:
+              if prev and prev[4]:
                   chg = round((last[4] - prev[4]) / prev[4] * 100, 2)
-              watch.append({"s": sym, "p": last[4], "pc": prev[4], "chg": chg, "t": last[0],
+              watch.append({"s": sym, "p": last[4], "pc": (prev[4] if prev else None), "chg": chg, "t": last[0],
                             "d": datetime.datetime.utcfromtimestamp(last[0]).strftime("%Y-%m-%d")})
           with open(os.path.join("data", "watch.json"), "w") as fh:
               json.dump({"fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
