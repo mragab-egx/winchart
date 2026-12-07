@@ -1932,7 +1932,16 @@
         all.push(o);
       });
       all.sort((a, b) => a._ms - b._ms);
-      CAL.events = all;
+      /* حدث واحد لكل عنوان ظاهر + نفس التوقيت + نفس الاقتصاد */
+      const seen2 = {};
+      const uniq = [];
+      all.forEach(function (e) {
+        const k2 = calTitle(e) + '|' + e._ms + '|' + e.c;
+        if (seen2[k2]) return;
+        seen2[k2] = 1;
+        uniq.push(e);
+      });
+      CAL.events = uniq;
       calAfterRender();
       calStatus();
     }
@@ -2005,14 +2014,31 @@
         window.addEventListener('scroll', calPopClose, true);
         window.addEventListener('resize', calPopClose);
       }
-      const list = evs.slice().sort(function (a, b) { return (a._ms || 0) - (b._ms || 0); });
-      p.innerHTML = list.map(function (ev, i) {
+      const seen = {};
+      const list = [];
+      evs.slice().sort(function (a, b) { return (a._ms || 0) - (b._ms || 0); }).forEach(function (ev) {
+        const k = calTitle(ev) + '|' + (ev._ms || 0) + '|' + ev.c;
+        if (seen[k]) return;
+        seen[k] = 1;
+        list.push(ev);
+      });
+      const dup = {};
+      list.forEach(function (ev) { const k = calTitle(ev) + '|' + (ev._ms || 0); dup[k] = (dup[k] || 0) + 1; });
+
+      function popRow(ev, i, n) {
         const d = new Date(ev._ms || ev.d);
-        return '<div style="padding:5px 0;' + (i === list.length - 1 ? '' : 'border-bottom:1px solid rgba(30,41,59,0.8)') + '">' +
-          '<div style="color:#e2e8f0;font-size:11.5px;font-weight:700;line-height:1.45">' + calTitle(ev) + '</div>' +
+        const k = calTitle(ev) + '|' + (ev._ms || 0);
+        const tag = dup[k] > 1
+          ? '<span style="display:inline-block;color:' + (CAL_IMP_COLOR[String(ev.i)] || '#94a3b8') + ';font-size:9px;font-weight:800;margin-left:5px">' + (CAL_CODE[ev.c] || ev.c) + '</span>'
+          : '';
+        const border = (n > 1 && i < n - 1) ? 'border-bottom:1px solid rgba(30,41,59,0.8);' : '';
+        return '<div style="padding:5px 0;' + border + '">' +
+          '<div style="color:#e2e8f0;font-size:11.5px;font-weight:700;line-height:1.45">' + calTitle(ev) + tag + '</div>' +
           '<div style="color:#8ea1b6;font-size:10.5px;margin-top:2px;white-space:normal;line-height:1.5">' + calFmtShort(d) + ' · ' + calFmtTime(d) + '</div>' +
         '</div>';
-      }).join('');
+      }
+      p.style.minWidth = list.length === 1 ? '110px' : '140px';
+      p.innerHTML = list.map(function (ev, i) { return popRow(ev, i, list.length); }).join('');
       p.style.display = 'block';
       const r = anchor.getBoundingClientRect();
       const pw = p.offsetWidth, ph = p.offsetHeight;
