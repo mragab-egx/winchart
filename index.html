@@ -490,7 +490,8 @@
     const ema20Series = chart.addLineSeries({ color: '#f59e0b', lineWidth: 2, priceLineVisible: false, lastValueVisible: false, title: 'EMA 20' });
     const ema50Series = chart.addLineSeries({ color: '#38bdf8', lineWidth: 2, priceLineVisible: false, lastValueVisible: false, title: 'EMA 50' });
     const volSeries = chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: '', lastValueVisible: false, priceLineVisible: false });
-    volSeries.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+    const VOL_MARGIN_TOP = 0.82;
+    volSeries.priceScale().applyOptions({ scaleMargins: { top: VOL_MARGIN_TOP, bottom: 0 } });
 
     function sizeChart() {
       const r = chartEl.getBoundingClientRect();
@@ -1595,6 +1596,7 @@
     const CAL_NAME = { US: 'الولايات المتحدة', EU: 'منطقة اليورو', GB: 'بريطانيا', JP: 'اليابان', EG: 'مصر' };
     const CAL_IMP_AR = { '1': 'عالي', '0': 'متوسط', '-1': 'منخفض' };
     const CAL_IMP_COLOR = { '1': '#f43f5e', '0': '#38bdf8', '-1': '#64748b' };
+    const CAL_CODE = { US: 'US', EU: 'EU', GB: 'GB', JP: 'JP', EG: 'EG' };
     const CAL_GLOSS = {
       'Interest Rate': 'الفائدة',
       'Fed Interest Rate Decision': 'قرار الفيدرالي',
@@ -1771,13 +1773,27 @@
       return t.length > 14 ? t.slice(0, 13) + '…' : t;
     }
 
-    function calRender() {
-      if (!CAL.layer) return;
+    /* هندسة الشريط: ارتفاع ثابت فوق بانه الحجم، مايتغيرش مع الزوم أو السحب */
+    function calGeom() {
       const host = chartEl;
       const ts = chart.timeScale();
-      const paneH = Math.max(0, host.clientHeight - ts.height());
+      const axisH = ts.height();
+      const paneH = Math.max(0, host.clientHeight - axisH);
       const paneW = Math.max(0, host.clientWidth - chart.priceScale('right').width());
+      const mt = (typeof VOL_MARGIN_TOP === 'number' ? VOL_MARGIN_TOP : 0.82);
+      const bandH = 18;
+      const bandTop = Math.max(2, Math.round(paneH * mt) - bandH - 4);
+      return { axisH: axisH, paneH: paneH, paneW: paneW, bandH: bandH, bandTop: bandTop };
+    }
+
+    function calRender() {
+      if (!CAL.layer) return;
+      const ts = chart.timeScale();
+      const g0 = calGeom();
+      const paneW = g0.paneW;
       CAL.layer.innerHTML = '';
+      const pop0 = document.getElementById('calPop');
+      if (pop0) pop0.style.display = 'none';
       if (!CAL.on || !CAL.events.length || !state.candles.length) return;
 
       /* نطاق الزمن الظاهر بس */
@@ -1798,19 +1814,28 @@
         const pos = calPos(ev);
         if (!pos) continue;
         const x = calXFor(pos);
-        if (x == null || x < 3 || x > paneW - 3) continue;
+        if (x == null || x < 0 || x > paneW) continue;
         const last = days[days.length - 1];
         if (last && last.day === ev._day) { last.members.push(ev); continue; }
         days.push({ day: ev._day, x: x, future: pos.off > 0, members: [ev] });
       }
-      if (!days.length) return;
+      const frag = document.createDocumentFragment();
 
-      /* دمج المتقاربين: علامة واحدة صغيرة لكل تجمع، مستحيل تتصادم */
-      const STEP = 34;
+      /* الشريط نفسه: خلفية ثابتة بعرض الشارت فوق بانه الحجم */
+      const band = document.createElement('div');
+      band.style.cssText = 'position:absolute;left:0;top:' + g0.bandTop + 'px;width:' + paneW + 'px;height:' + g0.bandH + 'px;' +
+        'background:linear-gradient(180deg,rgba(10,17,23,0.97),rgba(13,21,28,0.97));' +
+        'border-top:1px solid rgba(148,163,184,0.16);border-bottom:1px solid rgba(148,163,184,0.16);' +
+        'pointer-events:none;z-index:1;';
+      frag.appendChild(band);
+      if (!days.length) { CAL.layer.appendChild(frag); return; }
+
+      /* تجميع المتقاربين في علامة واحدة */
+      const CLUSTER = 26;
       const groups = [];
       for (const d of days) {
         const g = groups[groups.length - 1];
-        if (g && d.x - g.x < STEP) {
+        if (g && d.x - g.x < CLUSTER) {
           g.members = g.members.concat(d.members);
           if (d.future) g.future = true;
           continue;
@@ -1818,28 +1843,23 @@
         groups.push({ x: d.x, future: d.future, members: d.members.slice() });
       }
 
-      const axisH = ts.height();
-      const volH = Math.round(paneH * 0.18);
-      const baseY = axisH + volH + 6;
-      const lineOp = groups.length > 14 ? 0.16 : (groups.length > 7 ? 0.24 : 0.34);
-      const frag = document.createDocumentFragment();
-
-      /* مواضع العلامات: مسافة مضمونة بين كل علامة واللي جنبها، حتى عند حواف الشارت */
       const items = groups.map(function (g) {
         const top = g.members.slice().sort(function (a, b) { return b.i - a.i; })[0];
         const n = g.members.length;
+        const code = CAL_CODE[top.c] || '•';
         return {
           g: g, top: top, n: n,
           color: CAL_IMP_COLOR[String(top.i)] || '#64748b',
-          label: (CAL_ICON[top.c] || '•') + (n > 1 ? ' ' + calAr(n) : ''),
-          w: n > 1 ? 30 : 18,
-          cx: 0
+          label: n > 1 ? code + calAr(n) : code,
+          w: n > 1 ? 22 : 17,
+          cx: g.x
         };
       });
+
       const GAP = 3;
       for (let i = 0; i < items.length; i++) {
         const it = items[i];
-        let cx = Math.min(Math.max(it.g.x, it.w / 2 + 2), paneW - it.w / 2 - 2);
+        let cx = Math.min(Math.max(it.cx, it.w / 2 + 1), paneW - it.w / 2 - 1);
         if (i > 0) {
           const p = items[i - 1];
           cx = Math.max(cx, p.cx + p.w / 2 + it.w / 2 + GAP);
@@ -1848,7 +1868,7 @@
       }
       for (let i = items.length - 1; i >= 0; i--) {
         const it = items[i];
-        const lim = paneW - it.w / 2 - 2;
+        const lim = paneW - it.w / 2 - 1;
         if (it.cx > lim) it.cx = lim;
         if (i > 0) {
           const p = items[i - 1];
@@ -1857,70 +1877,31 @@
         }
       }
 
-      if (items.length) {
-        const strip = document.createElement('div');
-        strip.style.cssText = 'position:absolute;left:0;right:0;bottom:' + (baseY - 3) + 'px;height:20px;' +
-          'background:rgba(6,12,17,0.94);border-top:1px solid rgba(148,163,184,0.10);' +
-          'border-bottom:1px solid rgba(148,163,184,0.10);pointer-events:none;';
-        frag.appendChild(strip);
-      }
-
+      const mkTop = g0.bandTop + Math.round((g0.bandH - 13) / 2);
       for (const it of items) {
-        const g = it.g, top = it.top, n = it.n, color = it.color, label = it.label, w = it.w, cx = it.cx;
-
-        const line = document.createElement('div');
-        line.style.cssText = 'position:absolute;left:' + g.x.toFixed(1) + 'px;top:0;width:0;height:' + paneH +
-          'px;border-left:1px dashed ' + color + ';opacity:' + (g.future ? Math.max(lineOp, 0.5) : lineOp) + ';pointer-events:none;';
-        frag.appendChild(line);
+        const guide = document.createElement('div');
+        guide.style.cssText = 'position:absolute;left:' + it.g.x.toFixed(1) + 'px;top:0;width:0;height:' + Math.max(0, g0.bandTop) + 'px;' +
+          'border-left:1px dashed ' + it.color + ';opacity:' + (it.g.future ? 0.34 : 0.16) + ';pointer-events:none;z-index:0;';
+        frag.appendChild(guide);
 
         const mk = document.createElement('button');
-        mk.style.cssText = 'position:absolute;left:' + cx.toFixed(1) + 'px;bottom:' + baseY +
-          'px;transform:translateX(-50%);pointer-events:auto;display:flex;align-items:center;justify-content:center;gap:2px;' +
-          'padding:0 2px;height:14px;min-width:' + w + 'px;border-radius:4px;font-size:9px;font-weight:800;line-height:14px;' +
-          'background:#0b1319;color:' + color + ';border:1px solid ' + color + (g.future ? ';border-style:dashed' : '') + ';' +
-          'font-family:Cairo,sans-serif;cursor:pointer;z-index:2;white-space:nowrap;';
-        mk.textContent = label;
-        mk.onclick = (function (evs) {
+        mk.style.cssText = 'position:absolute;left:' + it.cx.toFixed(1) + 'px;top:' + mkTop + 'px;transform:translateX(-50%);' +
+          'pointer-events:auto;display:flex;align-items:center;justify-content:center;height:13px;min-width:' + it.w + 'px;' +
+          'padding:0 2px;border:0;border-radius:3px;font-family:Cairo,sans-serif;font-size:7px;font-weight:800;line-height:1;' +
+          'white-space:nowrap;background:' + it.color + ';color:#06121a;cursor:pointer;z-index:2;' +
+          (it.g.future ? 'opacity:0.62;' : '');
+        mk.textContent = it.label;
+        mk.onclick = (function (evs, el) {
           return function (e2) {
             e2.stopPropagation();
-            if (evs.length > 1) calOpenDay(null, evs); else calOpenCard(evs[0]);
+            e2.preventDefault();
+            calPopOpen(evs, el);
           };
-        })(g.members.slice());
+        })(it.g.members.slice(), mk);
         frag.appendChild(mk);
       }
 
       CAL.layer.appendChild(frag);
-    }
-
-    /* كارت اليوم: كل أحداث اليوم في قائمة، وكل سطر يفتح تفاصيله */
-    function calOpenDay(day, evs) {
-      const wrap = calCardEl();
-      const d = new Date(evs[0]._ms || evs[0].d);
-      const sortedEvs = evs.slice().sort(function (a, b) { return (a._ms || 0) - (b._ms || 0); });
-      const dayKeys = {};
-      sortedEvs.forEach(function (e) { dayKeys[calDayKey(new Date(e._ms || e.d))] = 1; });
-      const manyDays = Object.keys(dayKeys).length > 1;
-      const rows = sortedEvs.map(function (ev, i) {
-        const color = CAL_IMP_COLOR[String(ev.i)] || '#64748b';
-        const dt = new Date(ev._ms || ev.d);
-        const t = new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true }).format(dt);
-        return '<button data-i="' + i + '" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;' +
-          'background:#0f1720;border:1px solid #1e293b;border-radius:8px;padding:7px 8px;margin-bottom:5px;cursor:pointer;font-family:Cairo,sans-serif">' +
-          '<span style="display:flex;align-items:center;gap:5px;color:#e2e8f0;font-size:12px;font-weight:700">' +
-            '<span style="color:' + color + ';font-weight:800">' + (CAL_ICON[ev.c] || '•') + '</span>' + calLabel(ev) + '</span>' +
-          '<span style="color:#64748b;font-size:10px">' + t + ' · ' + (CAL_IMP_AR[String(ev.i)] || '') + '</span></button>';
-      }).join('');
-      $('calCardBox').innerHTML =
-        '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px">' +
-          '<div><div style="color:#fff;font-size:15px;font-weight:800">' + (manyDays ? 'أحداث من ' + calFmtDate(new Date(sortedEvs[0]._ms)) + ' إلى ' + calFmtDate(new Date(sortedEvs[sortedEvs.length - 1]._ms)) : 'أحداث ' + calFmtDate(d)) + '</div>' +
-          '<div style="color:#64748b;font-size:11px">' + calAr(evs.length) + ' حدث · دوس على أي واحد للتفاصيل</div></div>' +
-          '<button onclick="calCloseCard()" style="background:#111a22;border:1px solid #1e293b;color:#94a3b8;border-radius:8px;width:30px;height:30px;font-size:15px;line-height:1;cursor:pointer">✕</button>' +
-        '</div>' + rows;
-      const box = $('calCardBox');
-      Array.prototype.forEach.call(box.querySelectorAll('button[data-i]'), function (b) {
-        b.onclick = function () { calOpenCard(evs.slice().sort(function (a, c) { return (a._ms || 0) - (c._ms || 0); })[+b.getAttribute('data-i')]); };
-      });
-      wrap.style.display = 'flex';
     }
 
     function calAfterRender() {
@@ -1992,56 +1973,49 @@
       return String(v) + (u ? ' ' + u : '');
     }
 
-    function calCardEl() {
-      if (CAL.card) return CAL.card;
-      const wrap = document.createElement('div');
-      wrap.id = 'calCard';
-      wrap.style.cssText = 'position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(2,6,10,0.72)';
-      wrap.innerHTML = '<div id="calCardBox" style="width:100%;max-width:400px;max-height:86vh;overflow-y:auto;background:#0b1319;border:1px solid #1e293b;border-radius:16px;padding:14px;font-family:Cairo,sans-serif;direction:rtl"></div>';
-      wrap.addEventListener('click', e => { if (e.target === wrap) calCloseCard(); });
-      document.body.appendChild(wrap);
-      CAL.card = wrap;
-      return wrap;
+    /* بوب أب صغير: عنوان الحدث وتاريخه بس */
+    function calTitle(ev) {
+      const g = CAL_GLOSS[ev.t];
+      return g || String(ev.t || '');
     }
-    function calCloseCard() { if (CAL.card) CAL.card.style.display = 'none'; }
-
-    function calOpenCard(ev) {
-      const wrap = calCardEl();
-      const d = new Date(ev._ms || ev.d);
-      const upcoming = ev.a == null || ev.a === '';
-      const color = CAL_IMP_COLOR[String(ev.i)] || '#64748b';
-      const rows = [
-        ['الاقتصاد', (CAL_ICON[ev.c] || '') + ' ' + (CAL_NAME[ev.c] || ev.c)],
-        ['الأهمية', CAL_IMP_AR[String(ev.i)] || '—'],
-        ['الموعد', calFmtDate(d) + ' — ' + calFmtTime(d) + (upcoming ? ' · ' + calCountdown(d) : '')],
-        ['الفعلي', calVal(ev.a, ev.u)],
-        ['المتوقع', calVal(ev.f, ev.u)],
-        ['السابق', calVal(ev.p, ev.u)]
-      ];
-      if (ev.per) rows.push(['الفترة', ev.per]);
-      if (ev.src) rows.push(['المصدر', ev.src]);
-      const body = rows.map(r =>
-        '<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #131d26">' +
-          '<span style="color:#94a3b8;font-size:11px">' + r[0] + '</span>' +
-          '<span style="color:#e2e8f0;font-size:12px;font-weight:700;text-align:left">' + r[1] + '</span>' +
-        '</div>').join('');
-      const desc = ev.x ? '<div style="margin-top:10px;color:#94a3b8;font-size:11px;line-height:1.6;direction:ltr;text-align:left">' + ev.x + '</div>' : '';
-      const badge = upcoming
-        ? '<span style="background:rgba(56,189,248,0.15);color:#38bdf8;border:1px solid rgba(56,189,248,0.4);border-radius:6px;padding:1px 6px;font-size:10px;font-weight:800">قادم</span>'
-        : '<span style="background:rgba(16,185,129,0.15);color:#10b981;border:1px solid rgba(16,185,129,0.4);border-radius:6px;padding:1px 6px;font-size:10px;font-weight:800">تم إعلانه</span>';
-      $('calCardBox').innerHTML =
-        '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px">' +
-          '<div>' +
-            '<div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">' +
-              '<span style="color:' + color + ';font-weight:800;font-size:16px">' + (CAL_ICON[ev.c] || '•') + '</span>' +
-              badge +
-            '</div>' +
-            '<div style="color:#fff;font-size:15px;font-weight:800;line-height:1.3">' + calLabel(ev) + '</div>' +
-            '<div style="color:#64748b;font-size:11px;direction:ltr;text-align:right">' + (ev.t || '') + '</div>' +
-          '</div>' +
-          '<button onclick="calCloseCard()" style="background:#111a22;border:1px solid #1e293b;color:#94a3b8;border-radius:8px;width:30px;height:30px;font-size:15px;line-height:1;cursor:pointer">✕</button>' +
-        '</div>' + body + desc;
-      wrap.style.display = 'flex';
+    function calPopClose() {
+      const p = document.getElementById('calPop');
+      if (p) p.style.display = 'none';
+    }
+    function calPopOpen(evs, anchor) {
+      let p = document.getElementById('calPop');
+      if (!p) {
+        p = document.createElement('div');
+        p.id = 'calPop';
+        p.style.cssText = 'position:fixed;z-index:90;display:none;min-width:140px;max-width:250px;max-height:55vh;overflow-y:auto;' +
+          'background:#0b1319;border:1px solid #1e293b;border-radius:10px;padding:7px 9px;font-family:Cairo,sans-serif;' +
+          'direction:rtl;box-shadow:0 10px 28px rgba(0,0,0,0.6);';
+        document.body.appendChild(p);
+        document.addEventListener('click', function (e) {
+          if (p.style.display === 'none') return;
+          if (p.contains(e.target)) return;
+          if (e.target.closest && e.target.closest('#calLayer')) return;
+          calPopClose();
+        }, true);
+        window.addEventListener('scroll', calPopClose, true);
+        window.addEventListener('resize', calPopClose);
+      }
+      const list = evs.slice().sort(function (a, b) { return (a._ms || 0) - (b._ms || 0); });
+      p.innerHTML = list.map(function (ev, i) {
+        const d = new Date(ev._ms || ev.d);
+        return '<div style="padding:4px 0;' + (i === list.length - 1 ? '' : 'border-bottom:1px solid rgba(30,41,59,0.8)') + '">' +
+          '<div style="color:#e2e8f0;font-size:11px;font-weight:700;line-height:1.4">' + calTitle(ev) + '</div>' +
+          '<div style="color:#64748b;font-size:9px;margin-top:1px">' + calFmtDate(d) + ' · ' + calFmtTime(d) + '</div>' +
+        '</div>';
+      }).join('');
+      p.style.display = 'block';
+      const r = anchor.getBoundingClientRect();
+      const pw = p.offsetWidth, ph = p.offsetHeight;
+      let left = Math.min(Math.max(6, r.left + r.width / 2 - pw / 2), window.innerWidth - pw - 6);
+      let top = r.top - ph - 8;
+      if (top < 6) top = Math.min(r.bottom + 8, window.innerHeight - ph - 6);
+      p.style.left = Math.round(left) + 'px';
+      p.style.top = Math.round(top) + 'px';
     }
 
     function calChip(id, label, active, onclick) {
@@ -2134,6 +2108,8 @@
       CAL.layer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:6;overflow:hidden';
       chartEl.appendChild(CAL.layer);
       chart.timeScale().subscribeVisibleLogicalRangeChange(calRender);
+      window.addEventListener('resize', calRender);
+      if (typeof ResizeObserver !== 'undefined') { new ResizeObserver(function () { calRender(); }).observe(chartEl); }
       await calLoadHist();
       await calRefresh();
       setInterval(calRefresh, 60000);
@@ -2219,4 +2195,4 @@
 
   </script>
 </body>
-        </html>
+      </html>
