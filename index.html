@@ -1076,15 +1076,14 @@
       const c = drawCtx;
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.clearRect(0, 0, w, h);
-      if (!state.drawings.length) return;
       c.font = '700 10px Cairo, sans-serif';
       c.lineJoin = 'round';
       state.drawings.forEach(d => drawOne(c, d, w, h));
       if (state.pending && state.drawMode !== 'none') {
-        const x = drawX(state.pending.time), y = drawY(state.pending.price);
+        const x = drawX(state.pending.t), y = drawY(state.pending.p);
         if (x != null && y != null) {
           c.fillStyle = DRAW_COLOR;
-          c.beginPath(); c.arc(x, y, 3, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(x, y, 3.5, 0, Math.PI * 2); c.fill();
         }
       }
     }
@@ -2181,4 +2180,4 @@
 
   </script>
 </body>
-          </html>
+        </html>
