@@ -1089,11 +1089,13 @@
     }
 
     function drawOne(c, d, w, h) {
-      const P = (d.pts || []).map(pt => ({
-        x: pt.t != null ? drawX(pt.t) : null,
-        y: pt.p != null ? drawY(pt.p) : null,
-        t: pt.t, p: pt.p
-      }));
+      const P = (d.pts || []).map(pt => {
+        let x = pt.t != null ? drawX(pt.t) : null;
+        let y = pt.p != null ? drawY(pt.p) : null;
+        if (x == null && pt.px != null) x = pt.px;
+        if (y == null && pt.py != null) y = pt.py;
+        return { x: x, y: y, t: pt.t, p: pt.p };
+      });
       if (!P.length) return;
       if (d.type === 'hline') {
         if (P[0].y == null) return;
@@ -1267,7 +1269,7 @@
       const price = candleSeries.coordinateToPrice(py);
       if (tm == null || price == null) return;
       const hint = $('drawHint');
-      const pt = { t: tm, p: +price.toFixed(4) };
+      const pt = { t: tm, p: +price.toFixed(4), px: Math.round(px), py: Math.round(py) };
 
       if (t.pts === 1) {
         if (t.id === 'text') {
