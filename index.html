@@ -1136,6 +1136,7 @@
         const x0 = Math.min(a.x == null ? 0 : a.x, b.x == null ? w : b.x);
         const x1 = Math.max(a.x == null ? 0 : a.x, b.x == null ? w : b.x);
         c.textAlign = 'left'; c.textBaseline = 'middle';
+        let lastY = -99;
         levels.forEach(lv => {
           const price = d.type === 'fib' ? p1 + (p0 - p1) * lv : p1 + (p1 - p0) * (lv - 1);
           const y = drawY(price);
@@ -1144,12 +1145,15 @@
           c.lineWidth = 1; c.setLineDash(lv === 0.5 ? [] : [4, 3]);
           c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke();
           c.setLineDash([]);
-          const lbl = (lv * 100).toFixed(1).replace('.0', '') + '%  ' + fmt(price);
-          c.fillStyle = 'rgba(11,19,25,0.85)';
+          if (Math.abs(y - lastY) < 12) return;
+          lastY = y;
+          const lbl = (lv * 100).toFixed(1).replace('.0', '') + '%';
+          c.fillStyle = 'rgba(11,19,25,0.92)';
           const tw = c.measureText(lbl).width + 6;
-          c.fillRect(x1 - tw, y - 6, tw, 12);
+          const lx = Math.min(Math.max(x0 + 2, 2), w - tw - 2);
+          c.fillRect(lx, y - 6, tw, 12);
           c.fillStyle = '#fbbf24';
-          c.fillText(lbl, x1 - tw + 3, y);
+          c.fillText(lbl, lx + 3, y);
         });
         return;
       }
@@ -2195,4 +2199,4 @@
 
   </script>
 </body>
-        </html>
+                             </html>
