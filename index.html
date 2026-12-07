@@ -2041,6 +2041,7 @@
       p.innerHTML = list.map(function (ev, i) { return popRow(ev, i, list.length); }).join('');
       p.style.display = 'block';
       p.style.maxHeight = 'none';
+      p.style.paddingBottom = '';
       p.style.overflowY = 'hidden';
       const kids = Array.prototype.slice.call(p.children);
       if (kids.length > 3) {
