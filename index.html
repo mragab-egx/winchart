@@ -2044,9 +2044,9 @@
       p.style.overflowY = 'hidden';
       const kids = Array.prototype.slice.call(p.children);
       if (kids.length > 3) {
-        let h3 = 0;
-        for (let i = 0; i < 3; i++) h3 += kids[i].offsetHeight;
-        p.style.maxHeight = (h3 + 18) + 'px';
+        const k0 = kids[0].getBoundingClientRect();
+        const k2 = kids[2].getBoundingClientRect();
+        p.style.maxHeight = Math.ceil((k2.bottom - k0.top) + 16) + 'px';
         p.style.overflowY = 'auto';
       }
       const r = anchor.getBoundingClientRect();
