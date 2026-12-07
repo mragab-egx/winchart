@@ -1830,66 +1830,57 @@
       frag.appendChild(band);
       if (!days.length) { CAL.layer.appendChild(frag); return; }
 
-      /* تجميع المتقاربين في علامة واحدة */
-      const CLUSTER = 26;
+      /* تجميع المتقاربين: علامة واحدة لكل تجمع، والمسافة تكفي إنها ماتتصادمش */
+      const CLUSTER = Math.max(26, Math.round(paneW / 8));
+      function mkItem(members, future) {
+        const top = members.slice().sort(function (a2, b2) { return b2.i - a2.i; })[0];
+        const n = members.length;
+        const code = CAL_CODE[top.c] || '•';
+        return {
+          top: top, n: n, future: future, members: members,
+          color: CAL_IMP_COLOR[String(top.i)] || '#64748b',
+          label: n > 1 ? code + calAr(n) : code,
+          w: n > 1 ? 22 : 17
+        };
+      }
       const groups = [];
       for (const d of days) {
+        const x = Math.min(Math.max(d.x, 12), Math.max(12, paneW - 12));
         const g = groups[groups.length - 1];
-        if (g && d.x - g.x < CLUSTER) {
+        if (g && x - g.x < CLUSTER) {
           g.members = g.members.concat(d.members);
           if (d.future) g.future = true;
           continue;
         }
-        groups.push({ x: d.x, future: d.future, members: d.members.slice() });
+        groups.push({ x: x, future: d.future, members: d.members.slice() });
       }
-
-      const items = groups.map(function (g) {
-        const top = g.members.slice().sort(function (a, b) { return b.i - a.i; })[0];
-        const n = g.members.length;
-        const code = CAL_CODE[top.c] || '•';
-        return {
-          g: g, top: top, n: n,
-          color: CAL_IMP_COLOR[String(top.i)] || '#64748b',
-          label: n > 1 ? code + calAr(n) : code,
-          w: n > 1 ? 22 : 17,
-          cx: g.x
-        };
-      });
-
-      const GAP = 3;
-      for (let i = 0; i < items.length; i++) {
-        const it = items[i];
-        let cx = Math.min(Math.max(it.cx, it.w / 2 + 1), paneW - it.w / 2 - 1);
-        if (i > 0) {
-          const p = items[i - 1];
-          cx = Math.max(cx, p.cx + p.w / 2 + it.w / 2 + GAP);
-        }
-        it.cx = cx;
-      }
-      for (let i = items.length - 1; i >= 0; i--) {
-        const it = items[i];
-        const lim = paneW - it.w / 2 - 1;
-        if (it.cx > lim) it.cx = lim;
-        if (i > 0) {
-          const p = items[i - 1];
-          const maxPrev = it.cx - it.w / 2 - p.w / 2 - GAP;
-          if (p.cx > maxPrev) p.cx = maxPrev;
+      const items = [];
+      for (const g of groups) {
+        const it = mkItem(g.members, g.future);
+        it.x = g.x;
+        const prev = items[items.length - 1];
+        if (prev && it.x - prev.x < (prev.w + it.w) / 2 + 3) {
+          const m = mkItem(prev.members.concat(it.members), prev.future || it.future);
+          m.x = prev.x;
+          items[items.length - 1] = m;
+        } else {
+          items.push(it);
         }
       }
 
       const mkTop = g0.bandTop + Math.round((g0.bandH - 13) / 2);
       for (const it of items) {
         const guide = document.createElement('div');
-        guide.style.cssText = 'position:absolute;left:' + it.g.x.toFixed(1) + 'px;top:0;width:0;height:' + Math.max(0, g0.bandTop) + 'px;' +
-          'border-left:1px dashed ' + it.color + ';opacity:' + (it.g.future ? 0.34 : 0.16) + ';pointer-events:none;z-index:0;';
+        guide.style.cssText = 'position:absolute;left:' + it.x.toFixed(1) + 'px;top:0;width:0;height:' + Math.max(0, g0.bandTop) + 'px;' +
+          'border-left:1px dashed ' + it.color + ';opacity:' + (it.future ? 0.34 : 0.16) + ';pointer-events:none;z-index:0;';
         frag.appendChild(guide);
 
         const mk = document.createElement('button');
-        mk.style.cssText = 'position:absolute;left:' + it.cx.toFixed(1) + 'px;top:' + mkTop + 'px;transform:translateX(-50%);' +
+        mk.style.cssText = 'position:absolute;left:' + it.x.toFixed(1) + 'px;top:' + mkTop + 'px;transform:translateX(-50%);' +
           'pointer-events:auto;display:flex;align-items:center;justify-content:center;height:13px;min-width:' + it.w + 'px;' +
           'padding:0 2px;border:0;border-radius:3px;font-family:Cairo,sans-serif;font-size:7px;font-weight:800;line-height:1;' +
           'white-space:nowrap;background:' + it.color + ';color:#06121a;cursor:pointer;z-index:2;' +
-          (it.g.future ? 'opacity:0.62;' : '');
+          (it.future ? 'opacity:0.62;' : '');
         mk.textContent = it.label;
         mk.onclick = (function (evs, el) {
           return function (e2) {
@@ -1897,7 +1888,7 @@
             e2.preventDefault();
             calPopOpen(evs, el);
           };
-        })(it.g.members.slice(), mk);
+        })(it.members.slice(), mk);
         frag.appendChild(mk);
       }
 
@@ -2195,4 +2186,4 @@
 
   </script>
 </body>
-      </html>
+        </html>
