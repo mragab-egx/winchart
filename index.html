@@ -91,6 +91,9 @@
             <div id="symMenuList" class="max-h-64 overflow-y-auto"></div>
           </div>
         </div>
+        <button onclick="watchOpen()" title="قائمة المتابعة" class="flex items-center gap-1 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white text-[11px] font-bold rounded-lg px-2 py-1">
+          <span>📋</span><span class="hidden sm:inline">المتابعة</span>
+        </button>
       </div>
 
       <!-- الأطر الزمنية -->
@@ -337,6 +340,26 @@
           <button onclick="penFullChart()" class="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold py-1.5 rounded-lg">⛶ شاشة كاملة</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- قائمة المتابعة: جدول من لقطة data/watch.json -->
+  <div id="watchSheet" class="hidden fixed inset-0 z-[70]">
+    <div class="absolute inset-0 bg-black/70" onclick="watchClose()"></div>
+    <div class="absolute inset-x-0 top-0 bottom-0 mx-auto max-w-md bg-[#0b1319] border-x border-slate-800 flex flex-col">
+      <div class="flex items-center justify-between px-3 py-2 border-b border-slate-800">
+        <span class="text-sm font-extrabold text-emerald-400">📋 المتابعة</span>
+        <div class="flex items-center gap-1.5">
+          <button onclick="watchLoad(true)" title="تحديث" class="text-slate-400 hover:text-white text-[11px] font-bold px-2 py-1 rounded-lg hover:bg-slate-800">↻</button>
+          <button onclick="watchClose()" class="text-slate-400 hover:text-white text-lg leading-none px-2 py-1 rounded-lg hover:bg-slate-800">✕</button>
+        </div>
+      </div>
+      <div class="px-2 py-1.5 border-b border-slate-800">
+        <input id="watchSearch" oninput="watchSearch(this.value)" placeholder="🔍 بحث برمز أو اسم" class="w-full bg-slate-900 border border-slate-700 text-white text-[11px] rounded-md px-2 py-1 focus:outline-none focus:border-emerald-500">
+      </div>
+      <div id="watchHead" class="grid grid-cols-[1fr_auto_auto] items-center gap-1.5 px-2 border-b border-slate-800 bg-[#0d141a]"></div>
+      <div id="watchBody" class="flex-1 overflow-y-auto"></div>
+      <div id="watchMeta" class="px-2 py-1.5 border-t border-slate-800 text-[9px] text-slate-500 leading-snug"></div>
     </div>
   </div>
 
@@ -776,6 +799,130 @@
     }
 
     function pickSymbol(sym) { $('symMenu').classList.add('hidden'); loadSymbol(sym, state.tf); }
+
+    /* ---------------- قائمة المتابعة: أرقام من ملفات اللقطات بتاعتنا بس ---------------- */
+    const WATCH_KEY = 'wc_watch_v1';
+    let WATCH = { items: [], at: 0, loading: false, err: null, sort: 'chg', dir: -1, q: '' };
+
+    function watchName(sym) {
+      const k = String(sym || '').replace('.CA', '').replace(/\^/g, '_');
+      return AR_NAMES[k] || NAMES_AR[k] || null;
+    }
+
+    function watchOpen() {
+      const sh = $('watchSheet');
+      if (!sh) return;
+      sh.classList.remove('hidden');
+      watchRender();
+      watchLoad(false);
+    }
+    function watchClose() { const sh = $('watchSheet'); if (sh) sh.classList.add('hidden'); }
+
+    function watchReadCache() {
+      try {
+        const raw = localStorage.getItem(WATCH_KEY);
+        if (!raw) return null;
+        const j = JSON.parse(raw);
+        if (!j || !Array.isArray(j.items) || !j.items.length) return null;
+        return j;
+      } catch (e) { return null; }
+    }
+
+    async function watchLoad(force) {
+      if (WATCH.loading) return;
+      if (!force) {
+        const c = watchReadCache();
+        if (c) { WATCH.items = c.items; WATCH.at = c.at || 0; watchRender(); }
+      }
+      WATCH.loading = true;
+      WATCH.err = null;
+      try {
+        const res = await fetch('data/watch.json', { cache: 'no-cache' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const j = await res.json();
+        const items = (j.items || []).filter(x => x && x.s && x.p != null);
+        if (!items.length) throw new Error('الملف فاضي');
+        WATCH.items = items;
+        WATCH.at = Date.parse(j.fetched_at || '') || Date.now();
+        try { localStorage.setItem(WATCH_KEY, JSON.stringify({ at: WATCH.at, items: items })); } catch (e) {}
+      } catch (e) {
+        WATCH.err = (e && e.message) ? e.message : String(e);
+      }
+      WATCH.loading = false;
+      watchRender();
+    }
+
+    function watchSort(k) {
+      if (WATCH.sort === k) WATCH.dir = -WATCH.dir;
+      else { WATCH.sort = k; WATCH.dir = (k === 's') ? 1 : -1; }
+      watchRender();
+    }
+    function watchSearch(v) { WATCH.q = v || ''; watchRender(); }
+    function watchPick(sym) { watchClose(); pickSymbol(sym); }
+
+    function watchRows() {
+      let rows = WATCH.items.slice();
+      const q = (WATCH.q || '').trim().toLowerCase();
+      if (q) {
+        rows = rows.filter(r => {
+          const nm = watchName(r.s) || '';
+          return r.s.toLowerCase().indexOf(q) >= 0 || String(nm).toLowerCase().indexOf(q) >= 0;
+        });
+      }
+      const k = WATCH.sort, dir = WATCH.dir;
+      rows.sort((a, b) => {
+        if (k === 's') {
+          const na = watchName(a.s) || a.s, nb = watchName(b.s) || b.s;
+          return dir * String(na).localeCompare(String(nb), 'ar');
+        }
+        const va = (a[k] == null ? -Infinity : a[k]);
+        const vb = (b[k] == null ? -Infinity : b[k]);
+        return dir * (va - vb);
+      });
+      return rows;
+    }
+
+    function watchRender() {
+      const box = $('watchBody');
+      if (!box) return;
+      const meta = $('watchMeta');
+      const rows = watchRows();
+      if (meta) {
+        const t = WATCH.at ? new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(WATCH.at)) : '';
+        meta.textContent = WATCH.err
+          ? 'تعذر تحميل ملف المتابعة (' + WATCH.err + ')'
+          : (WATCH.items.length ? ('لقطة ' + t + ' · ' + WATCH.items.length + ' أصل · ' + (WATCH.loading ? 'بيتحدّث…' : 'اضغط على أي سهم يفتحه على الشارت')) : '');
+      }
+      if (!WATCH.items.length) {
+        box.innerHTML = '<div class="px-3 py-10 text-center text-[11px] text-slate-500">' +
+          (WATCH.loading ? 'بيتم التحميل…' : 'مفيش بيانات متابعة متاحة دلوقتي') + '</div>';
+        return;
+      }
+      if (!rows.length) {
+        box.innerHTML = '<div class="px-3 py-10 text-center text-[11px] text-slate-500">مفيش أصل مطابق للبحث</div>';
+        return;
+      }
+      const arrow = k => (WATCH.sort === k ? (WATCH.dir > 0 ? ' ▲' : ' ▼') : '');
+      const hd = $('watchHead');
+      if (hd) {
+        hd.innerHTML =
+          '<button onclick="watchSort(\'s\')" class="text-right text-[10px] font-bold text-slate-400 px-2 py-1">الأصل' + arrow('s') + '</button>' +
+          '<button onclick="watchSort(\'p\')" class="text-left text-[10px] font-bold text-slate-400 px-1 py-1">السعر' + arrow('p') + '</button>' +
+          '<button onclick="watchSort(\'chg\')" class="text-left text-[10px] font-bold text-slate-400 px-1 py-1 w-16">التغيير' + arrow('chg') + '</button>';
+      }
+      box.innerHTML = rows.map(r => {
+        const nm = watchName(r.s) || r.s;
+        const code = String(r.s).replace('.CA', '');
+        const chg = (r.chg == null) ? '—' : ((r.chg > 0 ? '+' : '') + Number(r.chg).toFixed(2) + '%');
+        const cls = (r.chg == null) ? 'text-slate-500' : (r.chg >= 0 ? 'text-emerald-400' : 'text-rose-400');
+        const ds = r.t ? new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'numeric' }).format(new Date(r.t * 1000)) : '';
+        return '<button onclick="watchPick(\'' + String(r.s).replace(/'/g, '') + '\')" class="w-full grid grid-cols-[1fr_auto_auto] items-center gap-1.5 px-2 py-1.5 border-b border-slate-800/60 active:bg-slate-800/60 text-right">' +
+          '<span class="min-w-0"><span class="block text-[11px] font-bold text-white truncate">' + nm + '</span>' +
+          '<span class="block text-[9px] text-slate-500">' + code + (ds ? ' · ' + ds : '') + '</span></span>' +
+          '<span class="text-[11px] font-bold text-slate-200 tabular-nums px-1">' + (r.p == null ? '—' : fmt(r.p)) + '</span>' +
+          '<span class="text-[11px] font-bold tabular-nums w-16 text-left ' + cls + '">' + chg + '</span></button>';
+      }).join('');
+    }
 
     /* ---------------- أدوات الرسم ---------------- */
     function drawKey() { return 'wc_draw_' + state.symbol + '_' + state.tf; }
@@ -1747,4 +1894,4 @@
 
   </script>
 </body>
-        </html>
+  </html>
