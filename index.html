@@ -2046,7 +2046,8 @@
       if (kids.length > 3) {
         const k0 = kids[0].getBoundingClientRect();
         const k2 = kids[2].getBoundingClientRect();
-        p.style.maxHeight = Math.ceil((k2.bottom - k0.top) + 16) + 'px';
+        p.style.paddingBottom = '0';
+        p.style.maxHeight = Math.ceil(k2.bottom - k0.top) + 'px';
         p.style.overflowY = 'auto';
       }
       const r = anchor.getBoundingClientRect();
