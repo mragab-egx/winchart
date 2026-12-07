@@ -2047,7 +2047,11 @@
         const k0 = kids[0].getBoundingClientRect();
         const k2 = kids[2].getBoundingClientRect();
         p.style.paddingBottom = '0';
-        p.style.maxHeight = Math.ceil(k2.bottom - k0.top) + 'px';
+        const cs = getComputedStyle(p);
+        const extra = (cs.boxSizing === 'border-box')
+          ? parseFloat(cs.paddingTop) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
+          : 0;
+        p.style.maxHeight = Math.ceil((k2.bottom - k0.top) + extra) + 'px';
         p.style.overflowY = 'auto';
       }
       const r = anchor.getBoundingClientRect();
