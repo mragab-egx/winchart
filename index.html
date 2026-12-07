@@ -2001,7 +2001,7 @@
       if (!p) {
         p = document.createElement('div');
         p.id = 'calPop';
-        p.style.cssText = 'position:fixed;z-index:90;display:none;min-width:140px;max-width:250px;max-height:150px;overflow-y:auto;' +
+        p.style.cssText = 'position:fixed;z-index:90;display:none;min-width:140px;max-width:250px;overflow-y:hidden;' +
           'background:#0b1319;border:1px solid #1e293b;border-radius:10px;padding:7px 9px;font-family:Cairo,sans-serif;' +
           'direction:rtl;box-shadow:0 10px 28px rgba(0,0,0,0.6);';
         document.body.appendChild(p);
@@ -2040,6 +2040,15 @@
       p.style.minWidth = list.length === 1 ? '110px' : '140px';
       p.innerHTML = list.map(function (ev, i) { return popRow(ev, i, list.length); }).join('');
       p.style.display = 'block';
+      p.style.maxHeight = 'none';
+      p.style.overflowY = 'hidden';
+      const kids = Array.prototype.slice.call(p.children);
+      if (kids.length > 3) {
+        let h3 = 0;
+        for (let i = 0; i < 3; i++) h3 += kids[i].offsetHeight;
+        p.style.maxHeight = (h3 + 14) + 'px';
+        p.style.overflowY = 'auto';
+      }
       const r = anchor.getBoundingClientRect();
       const pw = p.offsetWidth, ph = p.offsetHeight;
       let left = Math.min(Math.max(6, r.left + r.width / 2 - pw / 2), window.innerWidth - pw - 6);
