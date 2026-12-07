@@ -1956,7 +1956,7 @@
       return new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
     }
     function calFmtShort(d) {
-      return new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+      return new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long' }).format(d);
     }
     function calFmtTime(d) {
       return new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hour12: true }).format(d);
@@ -2010,7 +2010,7 @@
         const d = new Date(ev._ms || ev.d);
         return '<div style="padding:5px 0;' + (i === list.length - 1 ? '' : 'border-bottom:1px solid rgba(30,41,59,0.8)') + '">' +
           '<div style="color:#e2e8f0;font-size:11.5px;font-weight:700;line-height:1.45">' + calTitle(ev) + '</div>' +
-          '<div style="color:#7c8ea3;font-size:10px;margin-top:2px;white-space:normal">' + calFmtShort(d) + ' · ' + calFmtTime(d) + '</div>' +
+          '<div style="color:#8ea1b6;font-size:10.5px;margin-top:2px;white-space:normal;line-height:1.5">' + calFmtShort(d) + ' · ' + calFmtTime(d) + '</div>' +
         '</div>';
       }).join('');
       p.style.display = 'block';
