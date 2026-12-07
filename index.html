@@ -359,6 +359,7 @@
       <div class="px-2 py-1.5 border-b border-slate-800">
         <input id="watchSearch" oninput="watchSearch(this.value)" placeholder="🔍 بحث برمز أو اسم" class="w-full bg-slate-900 border border-slate-700 text-white text-[11px] rounded-md px-2 py-1 focus:outline-none focus:border-emerald-500">
       </div>
+      <div id="watchFilter" class="flex items-center gap-1.5 px-2 py-1.5 border-b border-slate-800"></div>
       <div id="watchHead" class="grid grid-cols-[1fr_auto_auto] items-center gap-1.5 px-2 border-b border-slate-800 bg-[#0d141a]"></div>
       <div id="watchBody" class="flex-1 overflow-y-auto"></div>
       <div id="watchMeta" class="px-2 py-1.5 border-t border-slate-800 text-[9px] text-slate-500 leading-snug"></div>
@@ -805,7 +806,7 @@
 
     /* ---------------- قائمة المتابعة: أرقام من ملفات اللقطات بتاعتنا بس ---------------- */
     const WATCH_KEY = 'wc_watch_v1';
-    let WATCH = { items: [], at: 0, loading: false, err: null, sort: 'chg', dir: -1, q: '' };
+    let WATCH = { items: [], at: 0, loading: false, err: null, sort: 'chg', dir: -1, q: '', filter: 'egx' };
 
     function watchName(sym) {
       const k = String(sym || '').replace('.CA', '').replace(/\^/g, '_');
@@ -855,6 +856,15 @@
       watchRender();
     }
 
+    function watchCat(sym) {
+      const s = String(sym || '');
+      if (/\.CA$/.test(s)) return 'egx';
+      if (/-USD$/.test(s)) return 'crypto';
+      if (/=F$/.test(s)) return 'cmdty';
+      return 'other';
+    }
+    function watchFilter(id) { WATCH.filter = id; watchRender(); }
+
     function watchSort(k) {
       if (WATCH.sort === k) WATCH.dir = -WATCH.dir;
       else { WATCH.sort = k; WATCH.dir = (k === 's') ? 1 : -1; }
@@ -872,6 +882,7 @@
           return r.s.toLowerCase().indexOf(q) >= 0 || String(nm).toLowerCase().indexOf(q) >= 0;
         });
       }
+      if (WATCH.filter && WATCH.filter !== 'all') rows = rows.filter(r => watchCat(r.s) === WATCH.filter);
       const k = WATCH.sort, dir = WATCH.dir;
       rows.sort((a, b) => {
         if (k === 's') {
@@ -905,6 +916,15 @@
         box.innerHTML = '<div class="px-3 py-10 text-center text-[11px] text-slate-500">مفيش أصل مطابق للبحث</div>';
         return;
       }
+      const flt = $('watchFilter');
+      if (flt) {
+        const chips = [['all', 'الكل'], ['egx', 'EGX'], ['cmdty', 'سلع'], ['crypto', 'عملات']];
+        flt.innerHTML = chips.map(c => {
+          const on = WATCH.filter === c[0];
+          return '<button onclick="watchFilter(\'' + c[0] + '\')" class="px-2 py-1 rounded-lg text-[10px] font-bold border ' +
+            (on ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-900 text-slate-300 border-slate-700') + '">' + c[1] + '</button>';
+        }).join('');
+      }
       const arrow = k => (WATCH.sort === k ? (WATCH.dir > 0 ? ' ▲' : ' ▼') : '');
       const hd = $('watchHead');
       if (hd) {
@@ -918,10 +938,10 @@
         const code = String(r.s).replace('.CA', '');
         const chg = (r.chg == null) ? '—' : ((r.chg > 0 ? '+' : '') + Number(r.chg).toFixed(2) + '%');
         const cls = (r.chg == null) ? 'text-slate-500' : (r.chg >= 0 ? 'text-emerald-400' : 'text-rose-400');
-        const ds = r.t ? new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'numeric' }).format(new Date(r.t * 1000)) : '';
+        const sub = /-USD$/.test(String(r.s)) ? '' : String(r.s);
         return '<button onclick="watchPick(\'' + String(r.s).replace(/'/g, '') + '\')" class="w-full grid grid-cols-[1fr_auto_auto] items-center gap-1.5 px-2 py-1.5 border-b border-slate-800/60 active:bg-slate-800/60 text-right">' +
           '<span class="min-w-0"><span class="block text-[11px] font-bold text-white truncate">' + nm + '</span>' +
-          '<span class="block text-[9px] text-slate-500">' + code + (ds ? ' · ' + ds : '') + '</span></span>' +
+          (sub ? '<span class="block text-[9px] text-slate-500">' + sub + '</span>' : '') + '</span>' +
           '<span class="text-[11px] font-bold text-slate-200 tabular-nums px-1">' + (r.p == null ? '—' : fmt(r.p)) + '</span>' +
           '<span class="text-[11px] font-bold tabular-nums w-16 text-left ' + cls + '">' + chg + '</span></button>';
       }).join('');
@@ -2199,4 +2219,4 @@
 
   </script>
 </body>
-                             </html>
+        </html>
