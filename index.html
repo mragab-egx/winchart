@@ -299,12 +299,14 @@
       </div>
 
       <div>
-        <div class="text-[11px] font-bold text-slate-400 mb-1.5">أدوات الرسم</div>
-        <div class="grid grid-cols-3 gap-1.5">
-          <button onclick="penDraw('trend')" class="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold py-1.5 rounded-lg">📐 اتجاه</button>
-          <button onclick="penDraw('hline')" class="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold py-1.5 rounded-lg">➖ أفقي</button>
-          <button onclick="penClear()" class="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-rose-300 text-[11px] font-bold py-1.5 rounded-lg">🧹 مسح</button>
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-bold text-slate-400">أدوات الرسم</span>
+          <button onclick="penClear()" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-rose-300 px-2 py-0.5 rounded">🧹 مسح الكل</button>
         </div>
+        <div class="text-[10px] text-slate-500 mb-1">المفضلة</div>
+        <div id="drawFavs" class="flex gap-1.5 overflow-x-auto pb-1.5"></div>
+        <input id="drawSearch" oninput="drawRenderPicker(this.value)" placeholder="🔍 بحث في الأدوات" class="w-full bg-slate-900 border border-slate-700 text-white text-[11px] rounded-md px-2 py-1 mb-1.5 focus:outline-none focus:border-emerald-500">
+        <div id="drawList" class="space-y-1 max-h-56 overflow-y-auto"></div>
       </div>
 
       <div>
@@ -651,6 +653,7 @@
       setAiEnabled(true);
       restoreDrawings();
       calAfterRender();
+      drawKick();
     }
 
     async function loadSymbol(symbol, tf) {
@@ -924,83 +927,366 @@
       }).join('');
     }
 
-    /* ---------------- أدوات الرسم ---------------- */
-    function drawKey() { return 'wc_draw_' + state.symbol + '_' + state.tf; }
+    /* ---------------- أدوات الرسم: طبقة كانفس واحدة لكل الأنواع ---------------- */
+    const DRAW_TOOLS = [
+      { id: 'trend',   ar: 'خط اتجاه',          ic: '📈', pts: 2 },
+      { id: 'hline',   ar: 'خط أفقي',            ic: '➖', pts: 1 },
+      { id: 'vline',   ar: 'خط رأسي',            ic: '▮', pts: 1 },
+      { id: 'ray',     ar: 'شعاع',               ic: '➡️', pts: 2 },
+      { id: 'channel', ar: 'قناة سعرية',         ic: '🛤', pts: 3 },
+      { id: 'rect',    ar: 'مستطيل',             ic: '⬛', pts: 2 },
+      { id: 'fib',     ar: 'فيبوناتشي تصحيح',    ic: '🎯', pts: 2 },
+      { id: 'fibt',    ar: 'فيبوناتشي امتداد',   ic: '🎯', pts: 2 },
+      { id: 'arrow',   ar: 'سهم',                ic: '↗️', pts: 2 },
+      { id: 'measure', ar: 'قياس المسافة',       ic: '📏', pts: 2 },
+      { id: 'text',    ar: 'نص',                 ic: '🅣', pts: 1 }
+    ];
+    const DRAW_FAV_DEFAULT = ['trend', 'hline', 'ray', 'rect', 'fib'];
+    const DRAW_FAV_KEY = 'wc_draw_favs';
+    const DRAW_LAST_KEY = 'wc_draw_last';
+    const DRAW_COLOR = '#f59e0b';
+    let drawCanvas = null, drawCtx = null, drawTick = null, drawSeen = '';
+
+    function drawTool(id) { return DRAW_TOOLS.filter(t => t.id === id)[0] || null; }
+
+    function drawFavs() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(DRAW_FAV_KEY) || 'null');
+        if (Array.isArray(raw) && raw.length) return raw.filter(id => drawTool(id));
+      } catch (e) {}
+      return DRAW_FAV_DEFAULT.slice();
+    }
+    function drawToggleFav(id) {
+      const f = drawFavs();
+      const i = f.indexOf(id);
+      if (i >= 0) f.splice(i, 1); else f.push(id);
+      try { localStorage.setItem(DRAW_FAV_KEY, JSON.stringify(f)); } catch (e) {}
+      drawRenderPicker($('drawSearch') ? $('drawSearch').value : '');
+    }
+    function drawLast() { try { return localStorage.getItem(DRAW_LAST_KEY) || ''; } catch (e) { return ''; } }
+
+    function drawRenderPicker(q) {
+      const favBox = $('drawFavs');
+      const listBox = $('drawList');
+      if (!favBox || !listBox) return;
+      const favs = drawFavs();
+      const last = drawLast();
+      favBox.innerHTML = favs.map(id => {
+        const t = drawTool(id); if (!t) return '';
+        return '<button onclick="drawPick(\'' + id + '\')" class="flex items-center gap-1 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[10px] font-bold px-2 py-1 rounded-lg shrink-0' +
+          (last === id ? ' ring-1 ring-emerald-500' : '') + '"><span>' + t.ic + '</span>' + t.ar + '</button>';
+      }).join('') || '<span class="text-[10px] text-slate-500">لسه مفيش مفضلة</span>';
+      const needle = String(q || '').trim();
+      const rows = DRAW_TOOLS.filter(t => !needle || t.ar.indexOf(needle) >= 0 || t.id.indexOf(needle.toLowerCase()) >= 0);
+      listBox.innerHTML = rows.map(t => {
+        const on = favs.indexOf(t.id) >= 0;
+        return '<div class="flex items-center gap-1.5">' +
+          '<button onclick="drawPick(\'' + t.id + '\')" class="flex-1 flex items-center gap-2 text-right bg-slate-900/70 hover:bg-slate-800 border border-slate-700/70 text-slate-200 text-[11px] font-bold px-2 py-1.5 rounded-lg">' +
+          '<span class="text-[13px]">' + t.ic + '</span><span class="flex-1">' + t.ar + '</span>' +
+          (last === t.id ? '<span class="text-[9px] text-emerald-400">آخر استخدام</span>' : '') + '</button>' +
+          '<button onclick="drawToggleFav(\'' + t.id + '\')" title="مفضلة" class="w-7 h-7 shrink-0 rounded-lg border border-slate-700 text-[11px] ' +
+          (on ? 'text-amber-400 bg-amber-500/10' : 'text-slate-500 bg-slate-900/70') + '">★</button></div>';
+      }).join('') || '<div class="text-[11px] text-slate-500 px-1 py-2">مفيش أداة بالاسم ده</div>';
+    }
+
+    function drawPick(id) {
+      const t = drawTool(id);
+      if (!t) return;
+      try { localStorage.setItem(DRAW_LAST_KEY, id); } catch (e) {}
+      drawRenderPicker($('drawSearch') ? $('drawSearch').value : '');
+      if (id === 'clear') { clearDrawings(); return; }
+      closePenSheet();
+      startDraw(id);
+    }
+
+    function drawKey() { return 'wc_draw2_' + state.symbol + '_' + state.tf; }
 
     function saveDrawings() {
       try {
-        const raw = state.drawings.map(d => d.type === 'hline'
-          ? { type: 'hline', price: d.price }
-          : { type: 'trend', a: d.a, b: d.b });
+        const raw = state.drawings.map(d => ({ type: d.type, pts: d.pts, text: d.text || '' }));
         localStorage.setItem(drawKey(), JSON.stringify(raw));
       } catch (e) {}
     }
 
     function addHLine(price, silent) {
-      const pl = candleSeries.createPriceLine({ price: price, color: '#f59e0b', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: '' });
-      state.drawings.push({ type: 'hline', price: price, pl: pl });
-      if (!silent) saveDrawings();
+      state.drawings.push({ type: 'hline', pts: [{ p: price }] });
+      if (!silent) { saveDrawings(); drawKick(); }
     }
 
     function addTrend(a, b, silent) {
-      const s = chart.addLineSeries({ color: '#f59e0b', lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
-      s.setData([{ time: a.time, value: a.price }, { time: b.time, value: b.price }]);
-      state.drawings.push({ type: 'trend', a: a, b: b, series: s });
-      if (!silent) saveDrawings();
+      state.drawings.push({ type: 'trend', pts: [{ t: a.time, p: a.price }, { t: b.time, p: b.price }] });
+      if (!silent) { saveDrawings(); drawKick(); }
     }
 
     function clearDrawings(persist) {
-      state.drawings.forEach(d => {
-        try { if (d.pl) candleSeries.removePriceLine(d.pl); if (d.series) chart.removeSeries(d.series); } catch (e) {}
-      });
       state.drawings = [];
       state.drawMode = 'none';
       state.pending = null;
-      $('drawHint').classList.add('hidden');
+      const hint = $('drawHint'); if (hint) hint.classList.add('hidden');
       if (persist !== false) { try { localStorage.removeItem(drawKey()); } catch (e) {} }
+      drawKick();
     }
 
     function restoreDrawings() {
-      state.drawings.forEach(d => {
-        try { if (d.pl) candleSeries.removePriceLine(d.pl); if (d.series) chart.removeSeries(d.series); } catch (e) {}
-      });
       state.drawings = [];
       let saved = [];
       try { saved = JSON.parse(localStorage.getItem(drawKey()) || '[]'); } catch (e) { saved = []; }
       saved.forEach(d => {
-        if (d.type === 'hline') addHLine(d.price, true);
-        else if (d.type === 'trend') addTrend(d.a, d.b, true);
+        if (!d || !d.type) return;
+        if (d.type === 'hline' && d.price != null) { state.drawings.push({ type: 'hline', pts: [{ p: d.price }] }); return; }
+        if (d.type === 'trend' && d.a && d.b) { state.drawings.push({ type: 'trend', pts: [{ t: d.a.time, p: d.a.price }, { t: d.b.time, p: d.b.price }] }); return; }
+        if (Array.isArray(d.pts) && d.pts.length) state.drawings.push({ type: d.type, pts: d.pts, text: d.text || '' });
       });
+      drawKick();
+    }
+
+    function drawInit() {
+      if (drawCanvas) return;
+      drawCanvas = document.createElement('canvas');
+      drawCanvas.id = 'drawCanvas';
+      drawCanvas.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:5';
+      chartEl.appendChild(drawCanvas);
+      drawCtx = drawCanvas.getContext('2d');
+      try { chart.timeScale().subscribeVisibleLogicalRangeChange(function () { drawKick(); }); } catch (e) {}
+      window.addEventListener('resize', function () { drawKick(); });
+    }
+
+    function drawKick() {
+      if (drawTick) return;
+      drawTick = setTimeout(function () { drawTick = null; drawRedraw(); }, 40);
+    }
+
+    function drawX(t) {
+      try { const x = chart.timeScale().timeToCoordinate(t); return (x == null || isNaN(x)) ? null : x; } catch (e) { return null; }
+    }
+    function drawY(p) {
+      try { const y = candleSeries.priceToCoordinate(p); return (y == null || isNaN(y)) ? null : y; } catch (e) { return null; }
+    }
+
+    function drawRedraw() {
+      if (!drawCanvas) return;
+      const w = chartEl.clientWidth, h = chartEl.clientHeight;
+      const dpr = window.devicePixelRatio || 1;
+      if (drawCanvas.width !== Math.floor(w * dpr) || drawCanvas.height !== Math.floor(h * dpr)) {
+        drawCanvas.width = Math.floor(w * dpr);
+        drawCanvas.height = Math.floor(h * dpr);
+        drawCanvas.style.width = w + 'px';
+        drawCanvas.style.height = h + 'px';
+      }
+      const c = drawCtx;
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.clearRect(0, 0, w, h);
+      if (!state.drawings.length) return;
+      c.font = '700 10px Cairo, sans-serif';
+      c.lineJoin = 'round';
+      state.drawings.forEach(d => drawOne(c, d, w, h));
+      if (state.pending && state.drawMode !== 'none') {
+        const x = drawX(state.pending.time), y = drawY(state.pending.price);
+        if (x != null && y != null) {
+          c.fillStyle = DRAW_COLOR;
+          c.beginPath(); c.arc(x, y, 3, 0, Math.PI * 2); c.fill();
+        }
+      }
+    }
+
+    function drawOne(c, d, w, h) {
+      const P = (d.pts || []).map(pt => ({
+        x: pt.t != null ? drawX(pt.t) : null,
+        y: pt.p != null ? drawY(pt.p) : null,
+        t: pt.t, p: pt.p
+      }));
+      if (!P.length) return;
+      if (d.type === 'hline') {
+        if (P[0].y == null) return;
+        c.strokeStyle = DRAW_COLOR; c.lineWidth = 1; c.setLineDash([5, 4]);
+        c.beginPath(); c.moveTo(0, P[0].y); c.lineTo(w, P[0].y); c.stroke();
+        c.setLineDash([]);
+        c.fillStyle = '#0b1319'; c.strokeStyle = DRAW_COLOR;
+        const lbl = fmt(d.pts[0].p);
+        const tw = c.measureText(lbl).width + 8;
+        c.fillRect(w - tw - 1, P[0].y - 7, tw, 14);
+        c.strokeRect(w - tw - 1, P[0].y - 7, tw, 14);
+        c.fillStyle = DRAW_COLOR; c.textAlign = 'right'; c.textBaseline = 'middle';
+        c.fillText(lbl, w - 5, P[0].y);
+        return;
+      }
+      if (d.type === 'vline') {
+        if (P[0].x == null) return;
+        c.strokeStyle = DRAW_COLOR; c.lineWidth = 1; c.setLineDash([5, 4]);
+        c.beginPath(); c.moveTo(P[0].x, 0); c.lineTo(P[0].x, h); c.stroke();
+        c.setLineDash([]);
+        return;
+      }
+      const a = P[0], b = P[1] || null, e = P[2] || null;
+      if (!a || a.x == null || a.y == null) return;
+
+      if (d.type === 'rect' && b && b.x != null && b.y != null) {
+        c.fillStyle = 'rgba(245,158,11,0.10)';
+        c.strokeStyle = DRAW_COLOR; c.lineWidth = 1.5;
+        const x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y), ww = Math.abs(b.x - a.x), hh = Math.abs(b.y - a.y);
+        c.fillRect(x0, y0, ww, hh);
+        c.strokeRect(x0, y0, ww, hh);
+        return;
+      }
+
+      if ((d.type === 'fib' || d.type === 'fibt') && b && b.y != null) {
+        const levels = d.type === 'fib' ? [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1] : [1.272, 1.618, 2.0, 2.618];
+        const p0 = d.pts[0].p, p1 = d.pts[1].p;
+        const x0 = Math.min(a.x == null ? 0 : a.x, b.x == null ? w : b.x);
+        const x1 = Math.max(a.x == null ? 0 : a.x, b.x == null ? w : b.x);
+        c.textAlign = 'left'; c.textBaseline = 'middle';
+        levels.forEach(lv => {
+          const price = d.type === 'fib' ? p1 + (p0 - p1) * lv : p1 + (p1 - p0) * (lv - 1);
+          const y = drawY(price);
+          if (y == null) return;
+          c.strokeStyle = lv === 0 || lv === 1 ? DRAW_COLOR : 'rgba(245,158,11,0.65)';
+          c.lineWidth = 1; c.setLineDash(lv === 0.5 ? [] : [4, 3]);
+          c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke();
+          c.setLineDash([]);
+          const lbl = (lv * 100).toFixed(1).replace('.0', '') + '%  ' + fmt(price);
+          c.fillStyle = 'rgba(11,19,25,0.85)';
+          const tw = c.measureText(lbl).width + 6;
+          c.fillRect(x1 - tw, y - 6, tw, 12);
+          c.fillStyle = '#fbbf24';
+          c.fillText(lbl, x1 - tw + 3, y);
+        });
+        return;
+      }
+
+      if (d.type === 'measure' && b && b.x != null && b.y != null) {
+        const dp = d.pts[1].p - d.pts[0].p;
+        const pct = d.pts[0].p ? (dp / d.pts[0].p) * 100 : 0;
+        c.strokeStyle = dp >= 0 ? '#10b981' : '#f43f5e'; c.lineWidth = 1.5; c.setLineDash([4, 3]);
+        c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+        c.setLineDash([]);
+        const lbl = (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%  ·  ' + fmt(dp);
+        c.fillStyle = 'rgba(11,19,25,0.92)'; c.strokeStyle = c.strokeStyle;
+        const tw = c.measureText(lbl).width + 10;
+        const bx = Math.min(Math.max((a.x + b.x) / 2 - tw / 2, 2), w - tw - 2);
+        const by = Math.max((a.y + b.y) / 2 - 9, 2);
+        c.fillRect(bx, by, tw, 16);
+        c.strokeRect(bx, by, tw, 16);
+        c.fillStyle = dp >= 0 ? '#10b981' : '#f43f5e';
+        c.textAlign = 'left'; c.textBaseline = 'middle';
+        c.fillText(lbl, bx + 5, by + 8);
+        return;
+      }
+
+      if (d.type === 'text') {
+        const txt = d.text || '';
+        if (!txt) return;
+        c.fillStyle = 'rgba(11,19,25,0.9)'; c.strokeStyle = DRAW_COLOR; c.lineWidth = 1;
+        const tw = c.measureText(txt).width + 10;
+        c.fillRect(a.x, a.y - 9, tw, 17);
+        c.strokeRect(a.x, a.y - 9, tw, 17);
+        c.fillStyle = '#fbbf24'; c.textAlign = 'left'; c.textBaseline = 'middle';
+        c.fillText(txt, a.x + 5, a.y);
+        return;
+      }
+
+      if (d.type === 'channel' && b && e && b.x != null && b.y != null && e.x != null && e.y != null) {
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const len = Math.max(1, Math.hypot(dx, dy));
+        const nx = -dy / len, ny = dx / len;
+        const off = (e.x - a.x) * nx + (e.y - a.y) * ny;
+        const ext = w * 2;
+        c.strokeStyle = DRAW_COLOR; c.lineWidth = 1.5;
+        [0, off].forEach(o => {
+          c.beginPath();
+          c.moveTo(a.x + nx * o - (dx / len) * ext, a.y + ny * o - (dy / len) * ext);
+          c.lineTo(b.x + nx * o + (dx / len) * ext, b.y + ny * o + (dy / len) * ext);
+          c.stroke();
+        });
+        c.fillStyle = 'rgba(245,158,11,0.08)';
+        c.beginPath();
+        c.moveTo(a.x, a.y); c.lineTo(b.x, b.y);
+        c.lineTo(b.x + nx * off, b.y + ny * off); c.lineTo(a.x + nx * off, a.y + ny * off);
+        c.closePath(); c.fill();
+        return;
+      }
+
+      if (!b || b.x == null || b.y == null) return;
+
+      if (d.type === 'ray') {
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const len = Math.max(1, Math.hypot(dx, dy));
+        const k = (w + h) / len;
+        c.strokeStyle = DRAW_COLOR; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(a.x + dx * k, a.y + dy * k); c.stroke();
+        return;
+      }
+
+      if (d.type === 'arrow') {
+        c.strokeStyle = DRAW_COLOR; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+        const ang = Math.atan2(b.y - a.y, b.x - a.x);
+        c.beginPath();
+        c.moveTo(b.x, b.y);
+        c.lineTo(b.x - 9 * Math.cos(ang - 0.4), b.y - 9 * Math.sin(ang - 0.4));
+        c.lineTo(b.x - 9 * Math.cos(ang + 0.4), b.y - 9 * Math.sin(ang + 0.4));
+        c.closePath(); c.fillStyle = DRAW_COLOR; c.fill();
+        return;
+      }
+
+      /* خط اتجاه */
+      c.strokeStyle = DRAW_COLOR; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+      c.fillStyle = DRAW_COLOR;
+      c.beginPath(); c.arc(a.x, a.y, 2.5, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(b.x, b.y, 2.5, 0, Math.PI * 2); c.fill();
     }
 
     function startDraw(mode) {
+      const t = drawTool(mode);
+      if (!t) return;
       state.drawMode = mode;
       state.pending = null;
+      state.pendingPts = [];
       const hint = $('drawHint');
-      hint.textContent = mode === 'hline' ? 'اضغط على الشارت عند السعر اللي عايزه' : 'اضغط على نقطة البداية';
+      hint.textContent = t.pts === 1 ? (t.ar + ': اضغط على الشارت') : (t.ar + ': اضغط على نقطة البداية');
       hint.classList.remove('hidden');
+      drawKick();
     }
 
     chart.subscribeClick(function (param) {
       if (state.drawMode === 'none' || !param.time || !param.point) return;
+      const t = drawTool(state.drawMode);
+      if (!t) return;
       const price = candleSeries.coordinateToPrice(param.point.y);
       if (price == null) return;
       const hint = $('drawHint');
-      if (state.drawMode === 'hline') {
-        addHLine(+price.toFixed(3));
+      const pt = { t: param.time, p: +price.toFixed(4) };
+
+      if (t.pts === 1) {
+        if (t.id === 'text') {
+          const txt = window.prompt('اكتب النص');
+          if (!txt) { state.drawMode = 'none'; hint.classList.add('hidden'); drawKick(); return; }
+          state.drawings.push({ type: 'text', pts: [pt], text: txt });
+        } else {
+          state.drawings.push({ type: t.id, pts: [pt] });
+        }
         state.drawMode = 'none';
         hint.classList.add('hidden');
-      } else if (state.drawMode === 'trend') {
-        if (!state.pending) {
-          state.pending = { time: param.time, price: +price.toFixed(3) };
-          hint.textContent = 'اضغط على نقطة النهاية';
-        } else {
-          addTrend(state.pending, { time: param.time, price: +price.toFixed(3) });
-          state.pending = null;
-          state.drawMode = 'none';
-          hint.classList.add('hidden');
-        }
+        saveDrawings(); drawKick();
+        return;
       }
+
+      if (!state.pendingPts) state.pendingPts = [];
+      state.pendingPts.push(pt);
+      if (state.pendingPts.length < t.pts) {
+        hint.textContent = t.pts === 3
+          ? (state.pendingPts.length === 1 ? t.ar + ': اضغط على نقطة النهاية' : t.ar + ': اضغط لتحديد عرض القناة')
+          : t.ar + ': اضغط على نقطة النهاية';
+        state.pending = state.pendingPts[0];
+        drawKick();
+        return;
+      }
+      state.drawings.push({ type: t.id, pts: state.pendingPts.slice() });
+      state.pendingPts = [];
+      state.pending = null;
+      state.drawMode = 'none';
+      hint.classList.add('hidden');
+      saveDrawings(); drawKick();
     });
 
     /* ---------------- حفظ صورة الشارت ---------------- */
@@ -1088,7 +1374,7 @@
     /* ---------------- شيت القلم: الرسم + المؤشرات + التحليل ---------------- */
     function togglePenSheet() {
       const s = $('penSheet');
-      if (s.classList.contains('hidden')) { renderActiveIndicators(); s.classList.remove('hidden'); }
+      if (s.classList.contains('hidden')) { renderActiveIndicators(); drawRenderPicker(''); s.classList.remove('hidden'); }
       else s.classList.add('hidden');
     }
     function closePenSheet() { $('penSheet').classList.add('hidden'); }
@@ -1826,6 +2112,7 @@
     renderMarketMenu();
     setAiEnabled(false);
     loadNamesAr();
+    drawInit();
     loadSymbol('ABUK.CA', '1D');
     setTimeout(loadTicker, 1500);
 
@@ -1894,4 +2181,4 @@
 
   </script>
 </body>
-  </html>
+          </html>
