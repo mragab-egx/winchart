@@ -68,6 +68,27 @@ jobs:
                   ok += 1
               print("done", sym, list(doc["series"]))
           print("symbols written:", ok)
+          watch = []
+          for sym in SYMS:
+              nm = sym.replace("^", "_").replace("=", "_")
+              fp = os.path.join("data", nm + ".json")
+              if not os.path.exists(fp):
+                  continue
+              try:
+                  dd = json.load(open(fp))
+              except Exception:
+                  continue
+              bars = (dd.get("series") or {}).get("1d") or []
+              if len(bars) < 2:
+                  continue
+              last, prev = bars[-1], bars[-2]
+              chg = None
+              if prev[4]:
+                  chg = round((last[4] - prev[4]) / prev[4] * 100, 2)
+              watch.append({"s": sym, "p": last[4], "pc": prev[4], "chg": chg, "t": last[0]})
+          with open(os.path.join("data", "watch.json"), "w") as fh:
+              json.dump({"fetched_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "items": watch}, fh, separators=(",", ":"))
+          print("watch entries:", len(watch))
           PY
           python3 /tmp/f.py
       - name: Commit
