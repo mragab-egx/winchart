@@ -1247,14 +1247,18 @@
       drawKick();
     }
 
-    chart.subscribeClick(function (param) {
-      if (state.drawMode === 'none' || !param.time || !param.point) return;
+    chartEl.addEventListener('click', function (ev) {
+      if (state.drawMode === 'none') return;
       const t = drawTool(state.drawMode);
       if (!t) return;
-      const price = candleSeries.coordinateToPrice(param.point.y);
-      if (price == null) return;
+      const rect = chartEl.getBoundingClientRect();
+      const px = ev.clientX - rect.left, py = ev.clientY - rect.top;
+      let tm = null;
+      try { tm = chart.timeScale().coordinateToTime(px); } catch (e) { tm = null; }
+      const price = candleSeries.coordinateToPrice(py);
+      if (tm == null || price == null) return;
       const hint = $('drawHint');
-      const pt = { t: param.time, p: +price.toFixed(4) };
+      const pt = { t: tm, p: +price.toFixed(4) };
 
       if (t.pts === 1) {
         if (t.id === 'text') {
@@ -2180,4 +2184,4 @@
 
   </script>
 </body>
-        </html>
+      </html>
