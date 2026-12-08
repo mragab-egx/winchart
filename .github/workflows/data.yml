@@ -17,17 +17,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch EGX via TradingView
+        continue-on-error: true
+        run: node tools/tv-fetch.mjs
       - name: Fetch Yahoo
         run: |
           cat > /tmp/f.py <<'PY'
           import json, os, time, urllib.request, urllib.parse, datetime
           from zoneinfo import ZoneInfo
 
-          SYMS = ["ABUK.CA","COMI.CA","SKPC.CA","EGAL.CA","ARCC.CA","ISPH.CA","MBSC.CA","CLHO.CA",
+          EGX_SYMS = ["ABUK.CA","COMI.CA","SKPC.CA","EGAL.CA","ARCC.CA","ISPH.CA","MBSC.CA","CLHO.CA",
                   "ORHD.CA","MASR.CA","AALR.CA","AMOC.CA","SWDY.CA","ETEL.CA","HRHO.CA","TMGH.CA",
                   "EAST.CA","MFPC.CA","PHDC.CA","ESRS.CA","SUGR.CA","JUFO.CA","ORAS.CA","CCAP.CA",
-                  "ELSH.CA","SPMD.CA","PHAR.CA","OCDI.CA","ALCN.CA","BCOM.CA","EKHO.CA","ETRS.CA",
-                  "^CASE30","BTC-USD","ETH-USD","SOL-USD","GC=F","SI=F","CL=F","BZ=F","^NDX","^GSPC","^N225","^HSI"]
+                  "ELSH.CA","SPMD.CA","PHAR.CA","OCDI.CA","ALCN.CA","BCOM.CA","EKHO.CA","ETRS.CA"]
+          GLOBAL_SYMS = ["^CASE30","BTC-USD","ETH-USD","SOL-USD","GC=F","SI=F","CL=F","BZ=F","^NDX","^GSPC","^N225","^HSI"]
+          SYMS = EGX_SYMS + GLOBAL_SYMS
 
           RANGES = [("1d", "6mo"), ("1wk", "2y")]
           UA = {"User-Agent": "Mozilla/5.0"}
@@ -103,10 +107,21 @@ jobs:
               return [x for x in have if stored_last(x) < exp]
 
           ok = 0
-          for sym in SYMS:
+          for sym in GLOBAL_SYMS:
               if fetch_sym(sym):
                   ok += 1
               print("done", sym)
+
+          # EGX bars come from the TradingView step above. Yahoo is the fallback for any
+          # symbol the feed could not deliver or left on an older session: late data beats
+          # no data, and watch.json still marks it stale so the badge shows it.
+          fallback = [s for s in EGX_SYMS if stored_last(s) is None or stored_last(s) < exp]
+          print("yahoo fallback:", fallback)
+          for sym in fallback:
+              if fetch_sym(sym):
+                  ok += 1
+              print("done (yahoo fallback)", sym)
+
           for attempt in range(1, 4):
               lag = behind()
               if not lag:
